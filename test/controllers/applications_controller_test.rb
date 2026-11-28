@@ -68,6 +68,30 @@ class ApplicationsControllerTest < ActionDispatch::IntegrationTest
       assert_equal ["production"], first_item["destinations"]
     end
 
+    test "lists the applications of every organization the user belongs to, with their organization" do
+      other = create(:organization, name: "Side project")
+      other.users << @user
+      hobby = create(:application, organization: other)
+      create(:application) # in an organization the user is not in
+
+      get applications_url, headers: {Authorization: "Bearer #{@user.token}", Accept: "application/json"}
+
+      assert_response :ok
+      by_id = JSON.parse(response.body).to_h { |application| [application["id"], application] }
+      assert_equal [@application.id, hobby.id].sort, by_id.keys.sort
+      assert_equal({"id" => other.id, "name" => "Side project"}, by_id[hobby.id]["organization"])
+      assert_equal({"id" => @organization.id, "name" => @organization.name}, by_id[@application.id]["organization"])
+    end
+
+    test "is not redirected to billing when an organization needs to pay" do
+      Organization.any_instance.stubs(:payment_required?).returns(true)
+
+      get applications_url, headers: {Authorization: "Bearer #{@user.token}", Accept: "application/json"}
+
+      assert_response :ok
+      assert_equal [@application.id], JSON.parse(response.body).pluck("id")
+    end
+
     test "reports several destinations, each with its own latest deploy" do
       create(:destination, application: @application, name: "production")
       staging = create(:destination, application: @application, name: "staging")
@@ -103,6 +127,14 @@ class ApplicationsControllerTest < ActionDispatch::IntegrationTest
       get applications_url
 
       assert_response :success
+    end
+
+    test "an organization that needs to pay is still sent to billing" do
+      Organization.any_instance.stubs(:payment_required?).returns(true)
+
+      get applications_url
+
+      assert_redirected_to billing_setup_path
     end
 
     test "should get new" do
