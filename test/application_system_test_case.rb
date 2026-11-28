@@ -1,8 +1,8 @@
-# frozen_string_literal: true
-
 require "test_helper"
 require "capybara/minitest"
 require "helpers/system_auth"
+
+SimpleCov.command_name "System"
 
 WebMock.allow_net_connect!
 
