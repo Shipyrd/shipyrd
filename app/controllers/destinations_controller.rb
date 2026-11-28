@@ -43,15 +43,13 @@ class DestinationsController < ApplicationController
   def lock
     begin
       @destination.lock!(current_user)
-    rescue Destination::AlreadyLocked
+    rescue Destination::AlreadyLocked => error
       unless @destination.locker == current_user
-        message = "#{@destination.display_name} is already locked by #{@destination.locked_by || "someone else"}."
-
         respond_to do |format|
-          format.html { redirect_to root_path, alert: message }
+          format.html { redirect_to root_path, alert: error.message }
           format.json do
             render json: {
-              error: message,
+              error: error.message,
               locked_by: @destination.locked_by,
               locked_at: @destination.locked_at
             }, status: :conflict

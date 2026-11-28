@@ -210,8 +210,7 @@ class DestinationTest < ActiveSupport::TestCase
       @destination.expects(:dispatch_notifications).never
 
       [@ada, @grace].each do |user|
-        error = assert_raises(Destination::AlreadyLocked) { @destination.lock!(user) }
-        assert_equal @grace, error.destination.locker
+        assert_raises(Destination::AlreadyLocked) { @destination.lock!(user) }
       end
 
       assert_equal locked_at, @destination.reload.locked_at
@@ -221,7 +220,7 @@ class DestinationTest < ActiveSupport::TestCase
       @destination.lock!(@grace)
 
       error = assert_raises(Destination::AlreadyLocked) { @destination.lock!(@ada) }
-      assert_equal "#{@destination.display_name} is already locked by #{@grace.display_name}", error.message
+      assert_equal "#{@destination.display_name} is already locked by #{@grace.display_name}.", error.message
     end
 
     # A caller holding a stale copy: someone locked it since this one was

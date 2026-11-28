@@ -1,12 +1,5 @@
 class Destination < ApplicationRecord
-  class AlreadyLocked < StandardError
-    attr_reader :destination
-
-    def initialize(destination)
-      @destination = destination
-      super("#{destination.display_name} is already locked by #{destination.locked_by || "someone"}")
-    end
-  end
+  class AlreadyLocked < StandardError; end
 
   belongs_to :application, optional: true, touch: true
   belongs_to :locker, class_name: "User", optional: true, foreign_key: :locked_by_user_id
@@ -56,7 +49,7 @@ class Destination < ApplicationRecord
 
   def lock!(user)
     under_row_lock do
-      raise AlreadyLocked, self if locked?
+      raise AlreadyLocked, "#{display_name} is already locked by #{locked_by || "someone else"}." if locked?
 
       update!(locked_at: Time.current, locker: user)
     end
