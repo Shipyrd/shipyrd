@@ -1,7 +1,7 @@
 require "test_helper"
 require "helpers/basic_auth_helpers"
 
-class MeControllerTest < ActionDispatch::IntegrationTest
+class Api::MeControllerTest < ActionDispatch::IntegrationTest
   setup do
     ENV["COMMUNITY_EDITION"] = "0"
 
@@ -15,7 +15,7 @@ class MeControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "returns the user and their organizations" do
-    get me_url, headers: auth_headers(@user.token)
+    get api_me_url, headers: auth_headers(@user.token)
 
     assert_response :ok
 
@@ -28,14 +28,14 @@ class MeControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "requires a token" do
-    get me_url
+    get api_me_url
 
     assert_response :unauthorized
     assert_equal "Authorization token required", response.parsed_body["error"]
   end
 
   test "rejects an invalid token" do
-    get me_url, headers: auth_headers("nope")
+    get api_me_url, headers: auth_headers("nope")
 
     assert_response :unauthorized
     assert_equal "Invalid token", response.parsed_body["error"]
@@ -44,7 +44,7 @@ class MeControllerTest < ActionDispatch::IntegrationTest
   test "rejects an application token" do
     application = create(:application, organization: @organization)
 
-    get me_url, headers: auth_headers(application.token)
+    get api_me_url, headers: auth_headers(application.token)
 
     assert_response :unauthorized
   end
@@ -53,7 +53,7 @@ class MeControllerTest < ActionDispatch::IntegrationTest
     user = create(:user)
     create(:organization).memberships.create(user: user)
 
-    get me_url, headers: auth_headers(user.token)
+    get api_me_url, headers: auth_headers(user.token)
 
     assert_response :payment_required
 
@@ -69,7 +69,7 @@ class MeControllerTest < ActionDispatch::IntegrationTest
 
     assert organization.trial_active?
 
-    get me_url, headers: auth_headers(user.token)
+    get api_me_url, headers: auth_headers(user.token)
 
     assert_response :payment_required
   end
@@ -79,7 +79,7 @@ class MeControllerTest < ActionDispatch::IntegrationTest
     create(:organization, name: "Unpaid").memberships.create(user: @user)
     create(:organization, :subscribed, name: "Paid").memberships.create(user: @user)
 
-    get me_url, headers: auth_headers(@user.token)
+    get api_me_url, headers: auth_headers(@user.token)
 
     assert_response :ok
 
@@ -88,13 +88,13 @@ class MeControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "refuses a non-JSON format" do
-    get me_url(format: :xml), headers: auth_headers(@user.token)
+    get api_me_url(format: :xml), headers: auth_headers(@user.token)
 
     assert_response :not_acceptable
   end
 
   test "does not leak the token" do
-    get me_url, headers: auth_headers(@user.token)
+    get api_me_url, headers: auth_headers(@user.token)
 
     refute_includes response.body, @user.token
   end
@@ -108,7 +108,7 @@ class MeControllerTest < ActionDispatch::IntegrationTest
       user = create(:user)
       create(:organization).memberships.create(user: user)
 
-      get me_url, headers: auth_headers(user.token)
+      get api_me_url, headers: auth_headers(user.token)
 
       assert_response :ok
     end

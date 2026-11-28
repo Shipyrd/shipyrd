@@ -1,5 +1,4 @@
-class MeController < ApplicationController
-  before_action :ensure_json_format
+class Api::MeController < Api::BaseController
   before_action :require_active_subscription
 
   def show
@@ -8,12 +7,6 @@ class MeController < ApplicationController
   end
 
   private
-
-  def ensure_json_format
-    return if request.format.json?
-
-    render json: {error: "Only JSON format is supported"}, status: :not_acceptable
-  end
 
   def require_active_subscription
     return if community_edition?
