@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 jobs:
-  test:
+  ci:
     runs-on: ubuntu-latest
 
     env:
@@ -44,34 +44,13 @@ jobs:
       - name: Install mysql client
         run: sudo apt-get update && sudo apt-get install -y mysql-client
 
-      - run: bundle exec rails db:prepare
-      - run: bundle exec rails test
-      - run: bundle exec rails test:system
-
-  standardrb:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up Ruby
-        uses: ruby/setup-ruby@be3c7df29b3349ec6bcfc6b4792f1cf9f5237d18 # v1.343.0
-        with:
-          bundler-cache: true
-
-      - run: bundle exec standardrb
-
-  brakeman:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up Ruby
-        uses: ruby/setup-ruby@be3c7df29b3349ec6bcfc6b4792f1cf9f5237d18 # v1.343.0
-        with:
-          bundler-cache: true
-
-      - run: bundle exec brakeman
+      # One step on purpose. The suite is defined in config/ci.rb, so this
+      # workflow cannot drift from what `bin/ci` runs on a laptop — which is the
+      # run that matters, because it gets there first.
+      #
+      # Two steps behave differently here: `gh signoff` skips itself (the runner
+      # has no such gh extension, and a workflow already reports its own
+      # conclusion), and undercover reports nothing, because with no --compare ref
+      # it diffs the working tree and a fresh checkout is clean.
+      - name: bin/ci
+        run: bin/ci

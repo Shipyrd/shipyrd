@@ -41,3 +41,6 @@
 
 /.agent
 /.claude
+
+# Test coverage reports (SimpleCov / undercover).
+/coverage/

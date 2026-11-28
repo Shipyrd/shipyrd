@@ -129,6 +129,22 @@ kamal accessory reboot shipyrd
 
 The reboot command retains your data and just stops the container, removes the container, and starts the container with the new version. Rebooting will cause a short downtime while the new container boots up, usually just a few seconds. You can tail the logs(`kamal accessory logs shipyrd`) to watch it come back online, you'll see a few healthchecks to /up and then it should start responding.
 
+## Development
+
+Rails 8.1 on MySQL, Hotwire, Solid Queue and Solid Cable.
+
+```bash
+bin/setup --skip-server
+bin/dev                 # http://localhost:3000
+bin/ci                  # lint, architecture, security, tests, coverage
+```
+
+Lint is vanilla [RuboCop](https://rubocop.org) with `rubocop-rails` and
+`rubocop-performance`; architecture rules are enforced by
+[archspec](https://archspecrb.dev) and coverage on changed lines by
+[undercover](https://github.com/grodowski/undercover). `bin/ci` runs all of it and
+is what CI runs too, so run it before opening a pull request.
+
 ## Contributing
 
 If you discover an issue, or are interested in a new feature, please open an issue. If you want to contribute code, feel free to open a pull request. If the PR is substantial, it may be beneficial to open an issue beforehand to discuss.

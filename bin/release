@@ -3,10 +3,7 @@
 
 [[ -n $(git status -s) ]] && echo 'Dirty tree, commit everything else first :)' && exit 1
 
-bundle exec rails test
-bundle exec rails test:system
-bundle exec standardrb
-bundle exec brakeman
+bin/ci
 
 VERSION=$1
 
