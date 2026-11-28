@@ -8,3 +8,8 @@ json.organizations @organizations do |organization|
   json.active_subscription organization.active_subscription?
   json.admin organization.admin?(@user)
 end
+
+# Where to subscribe, for clients that require a subscription, such as the
+# hosted MCP server. Not billing_setup_url: #setup redirects organizations on
+# trial back to the dashboard.
+json.billing_url billing_checkout_url

@@ -49,20 +49,22 @@ class Api::MeControllerTest < ActionDispatch::IntegrationTest
     assert_response :unauthorized
   end
 
-  test "requires an active subscription" do
+  # The API is not gated on billing; clients that are, like the hosted MCP
+  # server, read active_subscription and billing_url from here.
+  test "answers without a subscription, saying so and where to subscribe" do
     user = create(:user)
-    create(:organization).memberships.create(user: user)
+    create(:organization, name: "Unpaid").memberships.create(user: user)
 
     get api_me_url, headers: auth_headers(user.token)
 
-    assert_response :payment_required
+    assert_response :ok
 
     body = response.parsed_body
-    assert_equal "An active Shipyrd subscription is required.", body["error"]
+    assert_equal [false], body["organizations"].pluck("active_subscription")
     assert_match "/billing/checkout", body["billing_url"]
   end
 
-  test "a trial does not satisfy the subscription gate" do
+  test "a trial is not an active subscription" do
     user = create(:user)
     organization = create(:organization)
     organization.memberships.create(user: user)
@@ -71,10 +73,11 @@ class Api::MeControllerTest < ActionDispatch::IntegrationTest
 
     get api_me_url, headers: auth_headers(user.token)
 
-    assert_response :payment_required
+    assert_response :ok
+    assert_equal [false], response.parsed_body["organizations"].pluck("active_subscription")
   end
 
-  test "passes when any one organization is subscribed" do
+  test "reports each organization's subscription" do
     @organization.memberships.find_by(user: @user).destroy
     create(:organization, name: "Unpaid").memberships.create(user: @user)
     create(:organization, :subscribed, name: "Paid").memberships.create(user: @user)
@@ -97,20 +100,5 @@ class Api::MeControllerTest < ActionDispatch::IntegrationTest
     get api_me_url, headers: auth_headers(@user.token)
 
     refute_includes response.body, @user.token
-  end
-
-  describe "community edition" do
-    setup do
-      ENV["COMMUNITY_EDITION"] = "1"
-    end
-
-    test "does not require a subscription" do
-      user = create(:user)
-      create(:organization).memberships.create(user: user)
-
-      get api_me_url, headers: auth_headers(user.token)
-
-      assert_response :ok
-    end
   end
 end

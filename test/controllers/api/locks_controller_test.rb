@@ -3,8 +3,6 @@ require "helpers/basic_auth_helpers"
 
 class Api::LocksControllerTest < ActionDispatch::IntegrationTest
   setup do
-    ENV["COMMUNITY_EDITION"] = "0"
-
     @ada = create(:user)
     @grace = create(:user)
     @organization = create(:organization, :subscribed, name: "Acme")
@@ -12,10 +10,6 @@ class Api::LocksControllerTest < ActionDispatch::IntegrationTest
 
     @application = create(:application, organization: @organization, name: "Shipyrd Web")
     @production = @application.destinations.create!(name: "production")
-  end
-
-  teardown do
-    ENV.delete("COMMUNITY_EDITION")
   end
 
   test "locks a free destination as the token's user" do
@@ -156,25 +150,17 @@ class Api::LocksControllerTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
-  test "the application's own organization must be subscribed, not just any of yours" do
+  # The API is not gated on billing; the hosted MCP server is.
+  test "works without a subscription" do
     unpaid = create(:organization, name: "Unpaid")
     unpaid.memberships.create(user: @ada)
-    unpaid_app = create(:application, organization: unpaid, name: "Hobby")
-    unpaid_app.destinations.create!(name: "production")
+    hobby = create(:application, organization: unpaid, name: "Hobby")
+    production = hobby.destinations.create!(name: "production")
 
     lock "hobby", "production", as: @ada
 
-    assert_response :payment_required
-    assert_match "/billing/checkout", response.parsed_body["billing_url"]
-  end
-
-  test "community edition does not require a subscription" do
-    ENV["COMMUNITY_EDITION"] = "1"
-    @organization.update!(stripe_subscription_status: "canceled")
-
-    lock "shipyrd-web", "production", as: @ada
-
     assert_response :ok
+    assert production.reload.locked?
   end
 
   test "requires a user token" do

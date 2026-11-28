@@ -5,16 +5,6 @@ class Api::BaseController < ApplicationController
 
   private
 
-  # The paid-feature gate. A trial does not satisfy it: billing_checkout_url, not
-  # billing_setup_url, because #setup redirects organizations on trial back to the
-  # dashboard.
-  def render_subscription_required
-    render json: {
-      error: "An active Shipyrd subscription is required.",
-      billing_url: billing_checkout_url
-    }, status: :payment_required
-  end
-
   # The routes under this namespace default to JSON, so this only fires for a
   # client that asks for something else outright.
   def ensure_json_format

@@ -10,7 +10,6 @@
 # "someone else holds it" from "no such destination" without parsing English.
 class Api::LocksController < Api::BaseController
   before_action :set_application
-  before_action :require_active_subscription
   before_action :set_destination
 
   # PUT /api/applications/:application_slug/destinations/:destination_name/lock
@@ -44,13 +43,6 @@ class Api::LocksController < Api::BaseController
         "More than one of your organizations has an application with the slug #{params[:application_slug].inspect}. Pass organization_id.",
         organizations: Organization.where(id: matches.map(&:organization_id)).order(:name).map { |organization| {id: organization.id, name: organization.name} }
     end
-  end
-
-  def require_active_subscription
-    return if community_edition?
-    return if @application.organization.active_subscription?
-
-    render_subscription_required
   end
 
   def set_destination
