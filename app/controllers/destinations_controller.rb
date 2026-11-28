@@ -40,8 +40,25 @@ class DestinationsController < ApplicationController
     redirect_to edit_application_path(@application), notice: "Destination was successfully deleted."
   end
 
+  # Someone else's lock is refused, not taken over: it is theirs to release.
+  # Locking a destination you already hold changes nothing and does not notify
+  # again. Decided under a row lock, so two people cannot both see it free and
+  # both lock it. Not with_lock: that takes its row lock by calling the record's
+  # lock!, which Destination overrides to mean "lock for deploys".
   def lock
-    @destination.lock!(current_user)
+    held_by = nil
+
+    Destination.transaction do
+      @destination.reload(lock: true)
+
+      if !@destination.locked?
+        @destination.lock!(current_user)
+      elsif @destination.locker != current_user
+        held_by = @destination.locked_by || "someone else"
+      end
+    end
+
+    return render_lock_held(held_by) if held_by
 
     respond_to do |format|
       format.html { redirect_to root_path }
@@ -49,8 +66,10 @@ class DestinationsController < ApplicationController
     end
   end
 
+  # Anyone on the team can unlock, whoever holds the lock. A destination that is
+  # not locked is left alone, so nothing is notified twice.
   def unlock
-    @destination.unlock!(current_user)
+    @destination.unlock!(current_user) if @destination.locked?
 
     respond_to do |format|
       format.html { redirect_to root_path }
@@ -66,20 +85,75 @@ class DestinationsController < ApplicationController
     limit.positive? ? limit.clamp(1, DEFAULT_DEPLOYS_LIMIT) : DEFAULT_DEPLOYS_LIMIT
   end
 
-  # Use callbacks to share common setup or constraints between actions.
+  def render_lock_held(held_by)
+    respond_to do |format|
+      format.html { redirect_to root_path, alert: "#{@destination.display_name} is already locked by #{held_by}." }
+      format.json do
+        render json: {
+          error: "#{@destination.display_name} is already locked by #{held_by}.",
+          code: "lock_held",
+          locked_by: held_by,
+          locked_at: @destination.locked_at
+        }, status: :conflict
+      end
+    end
+  end
+
   def set_application
-    @application = current_organization.applications.find(params[:application_id])
+    @application = if api_request?
+      application_for_api
+    else
+      current_organization.applications.find(params[:application_id])
+    end
+  end
+
+  # An API caller names the application by slug, or by id as before, and can
+  # reach any of their organizations' applications. A slug is unique within an
+  # organization, not across them, so one found in several is refused rather
+  # than guessed; organization_id picks one.
+  def application_for_api
+    scope = Application.where(organization: current_user.organizations)
+    scope = scope.where(organization_id: params[:organization_id]) if params[:organization_id].present?
+    matches = scope.where(slug: params[:application_id]).to_a
+
+    return matches.first if matches.one?
+    return render_ambiguous_application(matches) if matches.many?
+
+    scope.find_by(id: params[:application_id]) || render_api_not_found("application_not_found")
   end
 
   def set_destination
     @destination = if request.format.json?
       # API usage - treat 'id' parameter as destination name
       id = (params[:id] == "default") ? nil : params[:id]
-      @application.destinations.find_by!(name: id)
+      @application.destinations.find_by(name: id) || render_api_not_found("destination_not_found",
+        destinations: @application.destinations.order(:name).map(&:display_name))
     else
       # Web usage - treat 'id' parameter as actual ID
       @application.destinations.find(params[:id])
     end
+  end
+
+  def api_request?
+    request.format.json? && @current_api_user.present?
+  end
+
+  # The same {"error": "Not found"} as before, plus a code saying what was not
+  # found, and for a destination, the ones that exist.
+  def render_api_not_found(code, **details)
+    render json: {error: "Not found", code: code, **details}, status: :not_found
+    nil
+  end
+
+  def render_ambiguous_application(matches)
+    organizations = Organization.where(id: matches.map(&:organization_id)).order(:name)
+
+    render json: {
+      error: "More than one of your organizations has an application with the slug #{params[:application_id].inspect}. Pass organization_id.",
+      code: "ambiguous_application",
+      organizations: organizations.map { |organization| {id: organization.id, name: organization.name} }
+    }, status: :unprocessable_content
+    nil
   end
 
   # Only allow a list of trusted parameters through.

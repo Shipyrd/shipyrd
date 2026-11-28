@@ -29,16 +29,8 @@ Rails.application.routes.draw do
     end
   end
   resource :session
-  namespace :api, defaults: {format: :json} do
-    get "me", to: "me#show"
-
-    # Destination names can contain dots ("eu.production"), which Rails would
-    # otherwise read as a format extension. "default" names the blank destination.
-    scope "applications/:application_slug/destinations/:destination_name",
-      constraints: {destination_name: /[^\/]+/} do
-      put "lock", to: "locks#create", as: :destination_lock
-      delete "lock", to: "locks#destroy"
-    end
+  namespace :api do
+    get "me", to: "me#show", defaults: {format: :json}
   end
   resources :invite_links
   resources :deploys
