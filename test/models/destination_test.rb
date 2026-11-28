@@ -188,4 +188,63 @@ class DestinationTest < ActiveSupport::TestCase
 
     refute destination.new_servers_available?
   end
+
+  describe "lock_unless_locked" do
+    setup do
+      @destination = create(:destination, application: @application)
+      @ada = create(:user)
+      @grace = create(:user)
+    end
+
+    it "locks a free destination and notifies once" do
+      @destination.expects(:dispatch_notifications).with(:lock, anything).once
+
+      assert_equal :locked, @destination.lock_unless_locked(@ada)
+      assert_equal @ada, @destination.reload.locker
+    end
+
+    it "leaves a locked destination alone, whoever holds it" do
+      @destination.lock!(@grace)
+      @destination.expects(:dispatch_notifications).never
+
+      assert_equal :already_locked, @destination.lock_unless_locked(@ada)
+      assert_equal :already_locked, @destination.lock_unless_locked(@grace)
+      assert_equal @grace, @destination.reload.locker
+    end
+
+    # A caller holding a stale copy: another process locked it since this one
+    # was loaded. The row lock reloads, so the decision is made on the truth.
+    it "decides on the row as it is now, not as it was loaded" do
+      stale = Destination.find(@destination.id)
+      @destination.lock!(@grace)
+
+      assert_equal :already_locked, stale.lock_unless_locked(@ada)
+      assert_equal @grace, @destination.reload.locker
+    end
+  end
+
+  describe "unlock_if_locked" do
+    setup do
+      @destination = create(:destination, application: @application)
+      @ada = create(:user)
+      @grace = create(:user)
+    end
+
+    it "unlocks anyone's lock and notifies once" do
+      @destination.lock!(@grace)
+      @destination.expects(:dispatch_notifications).with(:unlock, anything).once
+
+      assert_equal :unlocked, @destination.unlock_if_locked(@ada)
+      assert_not @destination.reload.locked?
+    end
+
+    it "a second unlock, even from a stale copy, changes and notifies nothing" do
+      @destination.lock!(@grace)
+      stale = Destination.find(@destination.id)
+      @destination.unlock_if_locked(@ada)
+
+      stale.expects(:dispatch_notifications).never
+      assert_equal :not_locked, stale.unlock_if_locked(@ada)
+    end
+  end
 end

@@ -42,23 +42,12 @@ class DestinationsController < ApplicationController
 
   # Someone else's lock is refused, not taken over: it is theirs to release.
   # Locking a destination you already hold changes nothing and does not notify
-  # again. Decided under a row lock, so two people cannot both see it free and
-  # both lock it. Not with_lock: that takes its row lock by calling the record's
-  # lock!, which Destination overrides to mean "lock for deploys".
+  # again. Destination#lock_unless_locked decides under a row lock, shared with
+  # Slack, so no two callers can both see it free and both lock it.
   def lock
-    held_by = nil
-
-    Destination.transaction do
-      @destination.reload(lock: true)
-
-      if !@destination.locked?
-        @destination.lock!(current_user)
-      elsif @destination.locker != current_user
-        held_by = @destination.locked_by || "someone else"
-      end
+    if @destination.lock_unless_locked(current_user) == :already_locked && @destination.locker != current_user
+      return render_lock_held(@destination.locked_by || "someone else")
     end
-
-    return render_lock_held(held_by) if held_by
 
     respond_to do |format|
       format.html { redirect_to root_path }
@@ -67,9 +56,10 @@ class DestinationsController < ApplicationController
   end
 
   # Anyone on the team can unlock, whoever holds the lock. A destination that is
-  # not locked is left alone, so nothing is notified twice.
+  # not locked is left alone, so nothing is notified twice, even for two unlocks
+  # at once.
   def unlock
-    @destination.unlock!(current_user) if @destination.locked?
+    @destination.unlock_if_locked(current_user)
 
     respond_to do |format|
       format.html { redirect_to root_path }
@@ -112,14 +102,21 @@ class DestinationsController < ApplicationController
   # organization, not across them, so one found in several is refused rather
   # than guessed; organization_id picks one.
   def application_for_api
+    identifier = params[:application_id].to_s
     scope = Application.where(organization: current_user.organizations)
     scope = scope.where(organization_id: params[:organization_id]) if params[:organization_id].present?
-    matches = scope.where(slug: params[:application_id]).to_a
 
-    return matches.first if matches.one?
+    # An all-digits identifier is an id first, as it always was, so an existing
+    # caller is never redirected to an application whose slug happens to be a
+    # number. Only an all-digits one: find_by(id: "42-missing") would read 42.
+    if identifier.match?(/\A\d+\z/) && (application = scope.find_by(id: identifier))
+      return application
+    end
+
+    matches = scope.where(slug: identifier).to_a
     return render_ambiguous_application(matches) if matches.many?
 
-    scope.find_by(id: params[:application_id]) || render_api_not_found("application_not_found")
+    matches.first || render_api_not_found("application_not_found")
   end
 
   def set_destination

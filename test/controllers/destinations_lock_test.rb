@@ -98,6 +98,48 @@ class DestinationsLockTest < ActionDispatch::IntegrationTest
     assert_equal ["production", "staging"], body["destinations"]
   end
 
+  test "a dotted destination name works when the dot is sent as %2E" do
+    eu = @application.destinations.create!(name: "eu.production")
+
+    # The raw path, as shipyrd-gem sends it: a path helper would escape the "%".
+    put "/applications/shipyrd-web/destinations/eu%2Eproduction/lock",
+      headers: {Accept: "application/json", **auth_headers(@ada.token)}
+
+    assert_response :ok
+    assert eu.reload.locked?
+  end
+
+  # An existing caller using ids must never be redirected to an application
+  # whose slug happens to be that number.
+  test "an all-digits identifier is the id before it is a slug" do
+    numbered = create(:application, organization: @organization, name: "Numbered", slug: @application.id.to_s)
+    numbered_production = numbered.destinations.create!(name: "production")
+
+    lock @application.id.to_s, "production", as: @ada
+
+    assert_response :ok
+    assert @production.reload.locked?
+    assert_not numbered_production.reload.locked?
+  end
+
+  test "an all-digits slug with no such id still finds the slug" do
+    numbered = create(:application, organization: @organization, name: "Year", slug: "2024")
+    year_production = numbered.destinations.create!(name: "production")
+
+    lock "2024", "production", as: @ada
+
+    assert_response :ok
+    assert year_production.reload.locked?
+  end
+
+  test "a slug starting with an id is not read as that id" do
+    lock "#{@application.id}-missing", "production", as: @ada
+
+    assert_response :not_found
+    assert_equal "application_not_found", response.parsed_body["code"]
+    assert_not @production.reload.locked?
+  end
+
   test "an unknown application is a 404" do
     lock "nope", "production", as: @ada
 

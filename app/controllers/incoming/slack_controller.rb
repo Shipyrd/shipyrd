@@ -16,10 +16,10 @@ class Incoming::SlackController < ApplicationController
       destination = find_destination(app_name, destination_name)
       return unless destination
 
-      if destination.locked?
+      # Decided under a row lock shared with the dashboard and the API.
+      if destination.lock_unless_locked(actor) == :already_locked
         slack_respond(":red_circle: *#{destination.application.name}* (#{destination.display_name}) is already locked by #{destination.locked_by}.")
       else
-        destination.lock!(actor)
         slack_respond(":red_circle: <@#{params[:user_id]}> locked *#{destination.application.name}* (#{destination.display_name}).", in_channel: true)
       end
 
@@ -30,10 +30,9 @@ class Incoming::SlackController < ApplicationController
       destination = find_destination(app_name, destination_name)
       return unless destination
 
-      if destination.unlocked?
+      if destination.unlock_if_locked(actor) == :not_locked
         slack_respond(":large_green_circle: *#{destination.application.name}* (#{destination.display_name}) is not currently locked.")
       else
-        destination.unlock!(actor)
         slack_respond(":large_green_circle: <@#{params[:user_id]}> unlocked *#{destination.application.name}* (#{destination.display_name}).", in_channel: true)
       end
 

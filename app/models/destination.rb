@@ -63,6 +63,34 @@ class Destination < ApplicationRecord
     dispatch_notifications(:unlock, {user_id: user.id})
   end
 
+  # Locks for user unless the destination is already locked, by anyone. Returns
+  # :locked, or :already_locked with nothing changed; #locker says by whom.
+  #
+  # The dashboard, the JSON API and Slack all lock through this, and it decides
+  # under a row lock, so no two of them can both see the destination free and
+  # both lock it. Not with_lock: that takes its row lock by calling lock!, which
+  # this class overrides to mean "lock for deploys".
+  def lock_unless_locked(user)
+    under_row_lock do
+      next :already_locked if locked?
+
+      lock!(user)
+      :locked
+    end
+  end
+
+  # Unlocks the destination, whoever holds the lock, unless it is not locked.
+  # Returns :unlocked, or :not_locked with nothing changed or notified. Under the
+  # same row lock, so two unlocks at once notify once.
+  def unlock_if_locked(user)
+    under_row_lock do
+      next :not_locked unless locked?
+
+      unlock!(user)
+      :unlocked
+    end
+  end
+
   def on_deck_url
     return nil if application.repository_url.blank?
     return nil if latest_deployed_sha.blank? || latest_deployed_sha =~ /uncommitted/
@@ -100,5 +128,16 @@ class Destination < ApplicationRecord
 
   def production?
     name == "production"
+  end
+
+  private
+
+  # The block's value, decided and acted on with this row locked. `next`, not
+  # `return`, to leave the block: a return would leave the transaction too.
+  def under_row_lock(&block)
+    self.class.transaction do
+      reload(lock: true)
+      block.call
+    end
   end
 end
