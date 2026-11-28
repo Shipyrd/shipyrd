@@ -111,7 +111,7 @@ class DestinationsController < ApplicationController
   # than guessed; organization_id picks one.
   def application_for_api
     identifier = params[:application_id].to_s
-    scope = Application.where(organization: current_user.organizations)
+    scope = current_user.applications
     scope = scope.where(organization_id: params[:organization_id]) if params[:organization_id].present?
 
     # An all-digits identifier is an id first, as it always was, so an existing
