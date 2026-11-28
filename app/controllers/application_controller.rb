@@ -1,6 +1,4 @@
 class ApplicationController < ActionController::Base
-  TOKEN_SCHEME = /\A(?:token|bearer)\s+/i
-
   rate_limit to: 60, within: 1.minute
 
   before_action :authenticate
@@ -69,8 +67,8 @@ class ApplicationController < ActionController::Base
   end
 
   def authenticate
-    if token_scheme?
-      token = bearer_token
+    if request.authorization.present?
+      token = authenticate_with_http_token { |bearer, _options| bearer }
 
       return render json: {error: "Invalid token"}, status: :unauthorized if token.blank?
 
@@ -87,19 +85,6 @@ class ApplicationController < ActionController::Base
         redirect_to main_app.new_session_url
       end
     end
-  end
-
-  def token_scheme?
-    TOKEN_SCHEME.match?(request.authorization.to_s)
-  end
-
-  # Hand the token to Rails' own parser rather than re-extracting it here: it
-  # strips surrounding quotes and handles `token="abc", nonce="def"`. Its regex
-  # is case-sensitive while RFC 7235 is not, so normalize the scheme first.
-  def bearer_token
-    request.set_header("HTTP_AUTHORIZATION", request.authorization.to_s.sub(TOKEN_SCHEME, "Bearer "))
-
-    authenticate_with_http_token { |token, _options| token }
   end
 
   def authenticate_with_application_token(token)

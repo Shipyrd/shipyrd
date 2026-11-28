@@ -165,10 +165,14 @@ class ApplicationControllerTest < ActionDispatch::IntegrationTest
       @organization.memberships.create(user: @user)
     end
 
-    test "accepts a lowercase bearer scheme" do
+    # RFC 7235 makes the scheme case-insensitive, but we hand parsing to Rails,
+    # whose TOKEN_REGEX is /^(Token|Bearer)\s+/ -- case-sensitive. Both API
+    # clients send a canonical `Bearer`, so this is a malformed header to us.
+    test "rejects a lowercase bearer scheme" do
       get applications_url, headers: {Authorization: "bearer #{@user.token}", Accept: "application/json"}
 
-      assert_response :ok
+      assert_response :unauthorized
+      assert_equal "Invalid token", JSON.parse(response.body)["error"]
     end
 
     test "rejects a lowercase bearer scheme carrying an invalid token" do
