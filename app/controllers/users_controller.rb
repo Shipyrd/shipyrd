@@ -6,8 +6,7 @@ class UsersController < ApplicationController
 
   rate_limit to: 10, within: 3.minutes, only: :create, with: -> { redirect_to new_user_url, alert: "Try again later." }
 
-  before_action :set_user, only: %i[show edit update destroy]
-  before_action :require_self, only: %i[edit update]
+  before_action :set_user, only: %i[show destroy]
   before_action :require_admin, only: %i[index destroy]
   before_action :load_invite_link, only: %i[new create]
 
@@ -30,6 +29,7 @@ class UsersController < ApplicationController
   end
 
   def edit
+    @user = current_user
     @organizations = @user.organizations.order(:name)
   end
 
@@ -61,6 +61,8 @@ class UsersController < ApplicationController
   end
 
   def update
+    @user = current_user
+
     respond_to do |format|
       if @user.update(user_params)
         format.html { redirect_to edit_user_url(@user), notice: "Settings saved." }
@@ -99,12 +101,8 @@ class UsersController < ApplicationController
     nil
   end
 
-  def require_self
-    redirect_to root_path unless @user.id == current_user.id
-  end
-
   def set_user
-    @user = params[:id] ? current_organization.users.find(params[:id]) : current_user
+    @user = current_organization.users.find(params[:id])
   end
 
   def user_params

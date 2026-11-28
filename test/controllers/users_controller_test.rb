@@ -193,16 +193,26 @@ class UsersControllerTest < ActionDispatch::IntegrationTest
         assert_redirected_to root_url
       end
 
-      test "should not edit someone else" do
-        get edit_user_url(create(:user))
-        assert_response :not_found
+      test "editing someone else's id shows your own settings" do
+        other_user = create(:user, name: "Someone else")
+        @organization.memberships.create(user: other_user)
+
+        get edit_user_url(other_user)
+
+        assert_response :success
+        assert_select "input[name='user[name]'][value=?]", @user.name
+        assert_select "input[value=?]", "Someone else", count: 0
       end
 
-      test "should not update someone else" do
-        other_user = create(:user)
-        patch user_url(other_user), params: {user: {email: @user.email, name: @user.name, password: "secretsecret"}}
+      test "updating someone else's id updates only you" do
+        other_user = create(:user, name: "Someone else")
+        @organization.memberships.create(user: other_user)
 
-        assert_response :not_found
+        patch user_url(other_user), params: {user: {name: "Renamed"}}
+
+        assert_redirected_to edit_user_url(@user)
+        assert_equal "Renamed", @user.reload.name
+        assert_equal "Someone else", other_user.reload.name
       end
 
       test "should get edit for self" do
