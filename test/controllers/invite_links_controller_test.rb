@@ -6,7 +6,7 @@ class InviteLinksControllerTest < ActionDispatch::IntegrationTest
     it "denies access" do
       post invite_links_url, params: {invite_link: {role: :user}}
 
-      assert_response 302
+      assert_response :found
     end
   end
 

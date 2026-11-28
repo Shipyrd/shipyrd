@@ -43,7 +43,7 @@ class OrganizationsControllerTest < ActionDispatch::IntegrationTest
       assert_redirected_to root_path
       assert_equal @organization2.id, session[:organization_id]
       assert_equal "Switched to Organization 2", flash[:notice]
-      refute_equal initial_org_id, session[:organization_id]
+      assert_not_equal initial_org_id, session[:organization_id]
     end
 
     test "should not switch to organization user is not a member of" do

@@ -5,8 +5,7 @@ class SessionsController < ApplicationController
   skip_before_action :check_email_verification
   rate_limit to: 10, within: 3.minutes, only: :create, with: -> { redirect_to new_session_url, alert: "Try again later." }
 
-  def new
-  end
+  def new; end
 
   def create
     if (user = User.authenticate_by(auth_params.slice(:email, :password)))

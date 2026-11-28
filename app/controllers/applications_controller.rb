@@ -6,21 +6,23 @@ class ApplicationsController < ApplicationController
   # GET /applications or /applications.json
   def index
     applications = if request.format.json? && params[:organization_id].blank?
-      current_user.applications.includes(:organization)
-    else
-      current_organization.applications
-    end
+                     current_user.applications.includes(:organization)
+                   else
+                     current_organization.applications
+                   end
 
     @applications = applications.order(sort_order: :asc, created_at: :desc)
   end
 
   # GET /applications/1 or /applications/1.json
-  def show
-  end
+  def show; end
 
   def new
     @application = current_organization.applications.new
   end
+
+  # GET /applications/1/edit
+  def edit; end
 
   def create
     @application = current_organization.applications.new(application_params)
@@ -36,13 +38,8 @@ class ApplicationsController < ApplicationController
     end
   end
 
-  # GET /applications/1/edit
-  def edit
-  end
-
   # GET /applications/1/setup
-  def setup
-  end
+  def setup; end
 
   # PATCH/PUT /applications/1 or /applications/1.json
   def update
@@ -84,16 +81,16 @@ class ApplicationsController < ApplicationController
   end
 
   def set_application
-    @application = current_organization.applications.find(params[:id])
+    @application = current_organization.applications.find(params.expect(:id))
   end
 
   # Only allow a list of trusted parameters through.
   def application_params
-    params.require(:application).permit(
-      :name,
-      :slug,
-      :repository_url,
-      destinations_attributes: %i[id name branch url _destroy]
+    params.expect(
+      application: [:name,
+                    :slug,
+                    :repository_url,
+                    {destinations_attributes: [%i[id name branch url _destroy]]}]
     )
   end
 end

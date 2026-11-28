@@ -14,7 +14,7 @@ class InviteLinksController < ApplicationController
   end
 
   def destroy
-    @invite_link = current_organization.invite_links.find(params[:id])
+    @invite_link = current_organization.invite_links.find(params.expect(:id))
     @invite_link.deactivate!
 
     respond_to do |format|
@@ -25,6 +25,6 @@ class InviteLinksController < ApplicationController
   private
 
   def invite_link_params
-    params.require(:invite_link).permit(:role)
+    params.expect(invite_link: [:role])
   end
 end

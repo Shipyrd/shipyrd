@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 jobs:
-  test:
+  ci:
     runs-on: ubuntu-latest
 
     env:
@@ -44,34 +44,26 @@ jobs:
       - name: Install mysql client
         run: sudo apt-get update && sudo apt-get install -y mysql-client
 
-      - run: bundle exec rails db:prepare
-      - run: bundle exec rails test
-      - run: bundle exec rails test:system
+      - name: Setup database
+        run: bin/rails db:prepare
 
-  standardrb:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+      - name: "Style: Ruby"
+        run: bin/rubocop
 
-      - name: Set up Ruby
-        uses: ruby/setup-ruby@be3c7df29b3349ec6bcfc6b4792f1cf9f5237d18 # v1.343.0
-        with:
-          bundler-cache: true
+      - name: "Architecture: ArchSpec"
+        run: bin/archspec check
 
-      - run: bundle exec standardrb
+      - name: "Security: Importmap vulnerability audit"
+        run: bin/importmap audit
 
-  brakeman:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+      - name: "Security: Brakeman code analysis"
+        run: bin/brakeman --quiet --no-pager --exit-on-warn --exit-on-error
 
-      - name: Set up Ruby
-        uses: ruby/setup-ruby@be3c7df29b3349ec6bcfc6b4792f1cf9f5237d18 # v1.343.0
-        with:
-          bundler-cache: true
+      - name: "Tests: Rails"
+        run: bin/rails test
 
-      - run: bundle exec brakeman
+      - name: "Tests: System"
+        run: bin/rails test:system
+
+      - name: "Coverage: Untested changes"
+        run: bin/undercover --simplecov coverage/coverage.json

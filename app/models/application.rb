@@ -52,7 +52,7 @@ class Application < ApplicationRecord
   end
 
   def latest_deploy(destination:)
-    deploys.where(destination: destination, command: [:deploy, :setup]).last
+    deploys.where(destination: destination, command: %i[deploy setup]).last
   end
 
   def repository_name
@@ -76,7 +76,7 @@ class Application < ApplicationRecord
     scope = self.class.where(organization_id: organization_id)
     scope = scope.where.not(id: id) if persisted?
 
-    while scope.where(slug: candidate).exists?
+    while scope.exists?(slug: candidate)
       counter += 1
       candidate = "#{base}-#{counter}"
     end

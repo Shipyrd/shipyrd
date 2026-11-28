@@ -4,13 +4,10 @@ class DestinationsController < ApplicationController
   before_action :set_application
   before_action :set_destination
 
-  # GET /destinations/1/edit
-  def edit
-  end
-
   # GET /destinations/1
-  def show
-  end
+  def show; end
+  # GET /destinations/1/edit
+  def edit; end
 
   # GET /destinations/1/deploys
   def deploys
@@ -19,9 +16,9 @@ class DestinationsController < ApplicationController
       .order(recorded_at: :desc)
       .limit(120)
 
-    @grouped_deploys = recent_deploys.chunk_while { |a, b|
+    @grouped_deploys = recent_deploys.chunk_while do |a, b|
       a.version == b.version
-    }.first(deploys_limit)
+    end.first(deploys_limit)
   end
 
   # PATCH/PUT /destinations/1 or /destinations/1.json
@@ -43,13 +40,13 @@ class DestinationsController < ApplicationController
   def lock
     begin
       @destination.lock!(current_user)
-    rescue Destination::AlreadyLocked => error
+    rescue Destination::AlreadyLocked => e
       unless @destination.locker == current_user
         respond_to do |format|
-          format.html { redirect_to root_path, alert: error.message }
+          format.html { redirect_to root_path, alert: e.message }
           format.json do
             render json: {
-              error: error.message,
+              error: e.message,
               locked_by: @destination.locked_by,
               locked_at: @destination.locked_at
             }, status: :conflict
@@ -84,10 +81,10 @@ class DestinationsController < ApplicationController
 
   def set_application
     @application = if request.format.json?
-      application_for_api
-    else
-      current_organization.applications.find(params[:application_id])
-    end
+                     application_for_api
+                   else
+                     current_organization.applications.find(params.expect(:application_id))
+                   end
   end
 
   def application_for_api
@@ -116,26 +113,26 @@ class DestinationsController < ApplicationController
 
   def set_destination
     @destination = if request.format.json?
-      # API usage - treat 'id' parameter as destination name
-      id = (params[:id] == "default") ? nil : params[:id]
-      destination = @application.destinations.find_by(name: id)
+                     # API usage - treat 'id' parameter as destination name
+                     id = params[:id] == "default" ? nil : params[:id]
+                     destination = @application.destinations.find_by(name: id)
 
-      unless destination
-        render json: {
-          error: "Not found",
-          destinations: @application.destinations.order(:name).map(&:display_name)
-        }, status: :not_found
-      end
+                     unless destination
+                       render json: {
+                         error: "Not found",
+                         destinations: @application.destinations.order(:name).map(&:display_name)
+                       }, status: :not_found
+                     end
 
-      destination
-    else
-      # Web usage - treat 'id' parameter as actual ID
-      @application.destinations.find(params[:id])
-    end
+                     destination
+                   else
+                     # Web usage - treat 'id' parameter as actual ID
+                     @application.destinations.find(params.expect(:id))
+                   end
   end
 
   # Only allow a list of trusted parameters through.
   def destination_params
-    params.require(:destination).permit(:name, :url, :branch, :block_deploys, :auto_lock_outside_business_hours)
+    params.expect(destination: %i[name url branch block_deploys auto_lock_outside_business_hours])
   end
 end

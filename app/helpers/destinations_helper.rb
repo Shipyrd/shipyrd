@@ -16,7 +16,7 @@ module DestinationsHelper
       action: style,
       application_id: destination.application.badge_key,
       id: destination.display_name,
-      host: ENV["SHIPYRD_BADGE_HOST"] || ENV["SHIPYRD_HOST"],
+      host: ENV["SHIPYRD_BADGE_HOST"] || ENV.fetch("SHIPYRD_HOST", nil),
       protocol: "https",
       format: :json
     )
@@ -24,7 +24,7 @@ module DestinationsHelper
     full_url = "https://img.shields.io/endpoint?url=#{badge_url}"
 
     if format == :markdown
-      "[![#{destination.name}](#{full_url})](https://#{ENV["SHIPYRD_HOST"]})"
+      "[![#{destination.name}](#{full_url})](https://#{ENV.fetch("SHIPYRD_HOST", nil)})"
     else
       full_url
     end

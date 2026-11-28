@@ -15,7 +15,11 @@ class ApplicationController < ActionController::Base
 
     return nil if session[:user_id].blank?
 
-    @current_user ||= User.find_by(id: session[:user_id])
+    if defined?(@current_user)
+      @current_user
+    else
+      @current_user = User.find_by(id: session[:user_id])
+    end
   end
 
   def current_admin?
@@ -34,7 +38,7 @@ class ApplicationController < ActionController::Base
     return nil if @current_api_user.blank?
     return nil if params[:organization_id].blank?
 
-    current_user.organizations.find(params[:organization_id])
+    current_user.organizations.find(params.expect(:organization_id))
   end
 
   def session_organization
@@ -104,7 +108,7 @@ class ApplicationController < ActionController::Base
     return @token_holder if defined?(@token_holder)
 
     token = authenticate_with_http_token { |bearer, _options| bearer }
-    holder_class = (controller_name == "deploys") ? Application : User
+    holder_class = controller_name == "deploys" ? Application : User
 
     @token_holder = token.presence && holder_class.find_by(token: token)
   end

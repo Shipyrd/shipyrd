@@ -87,7 +87,7 @@ class DestinationsControllerTest < ActionDispatch::IntegrationTest
         headers: {Authorization: "Bearer #{@user.token}", Accept: "application/json"}
 
       assert_response :ok
-      response_data = JSON.parse(response.body)
+      response_data = response.parsed_body
       assert_equal @application.name, response_data["application_name"]
       assert_equal @destination.name, response_data["name"]
       assert_not_nil response_data["locked_at"]
@@ -109,7 +109,7 @@ class DestinationsControllerTest < ActionDispatch::IntegrationTest
         headers: {Authorization: "Bearer #{@user.token}", Accept: "application/json"}
 
       assert_response :ok
-      response_data = JSON.parse(response.body)
+      response_data = response.parsed_body
       assert_equal @destination.name, response_data["name"]
       assert_not_nil response_data["locked_at"]
       assert_equal @user.display_name, response_data["locked_by"]
@@ -126,7 +126,7 @@ class DestinationsControllerTest < ActionDispatch::IntegrationTest
         headers: {Authorization: "Bearer #{@user.token}", Accept: "application/json"}
 
       assert_response :ok
-      response_data = JSON.parse(response.body)
+      response_data = response.parsed_body
       assert_equal @destination.name, response_data["name"]
       assert_nil response_data["locked_at"]
       assert_nil response_data["locked_by"]
@@ -140,7 +140,7 @@ class DestinationsControllerTest < ActionDispatch::IntegrationTest
         headers: {Authorization: "Bearer #{@user.token}", Accept: "application/json"}
 
       assert_response :not_found
-      response_data = JSON.parse(response.body)
+      response_data = response.parsed_body
       assert_equal "Not found", response_data["error"]
     end
   end
@@ -160,10 +160,10 @@ class DestinationsControllerTest < ActionDispatch::IntegrationTest
 
       assert_response :ok
 
-      body = JSON.parse(response.body)
+      body = response.parsed_body
       assert_equal @application.slug, body.dig("application", "slug")
       assert_equal "production", body["destination"]
-      assert_equal ["bbb222", "aaa111"], body["deploys"].pluck("version")
+      assert_equal %w[bbb222 aaa111], body["deploys"].pluck("version")
 
       assert_equal "post-deploy", body["deploys"].last["status"]
       assert_equal 42, body["deploys"].last["runtime"]
@@ -179,7 +179,7 @@ class DestinationsControllerTest < ActionDispatch::IntegrationTest
         headers: auth_headers(@user.token)
 
       assert_response :ok
-      assert_equal ["aaa111", "bbb222", "aaa111"], JSON.parse(response.body)["deploys"].pluck("version")
+      assert_equal %w[aaa111 bbb222 aaa111], response.parsed_body["deploys"].pluck("version")
     end
 
     test "honours a limit" do
@@ -190,7 +190,7 @@ class DestinationsControllerTest < ActionDispatch::IntegrationTest
         headers: auth_headers(@user.token)
 
       assert_response :ok
-      assert_equal 2, JSON.parse(response.body)["deploys"].length
+      assert_equal 2, response.parsed_body["deploys"].length
     end
 
     test "clamps a limit beyond the page size and ignores a bad one" do
@@ -202,7 +202,7 @@ class DestinationsControllerTest < ActionDispatch::IntegrationTest
           headers: auth_headers(@user.token)
 
         assert_response :ok
-        assert_equal 1, JSON.parse(response.body)["deploys"].length
+        assert_equal 1, response.parsed_body["deploys"].length
       end
     end
 
@@ -215,7 +215,7 @@ class DestinationsControllerTest < ActionDispatch::IntegrationTest
         headers: auth_headers(@user.token)
 
       assert_response :ok
-      assert_equal ["prod1"], JSON.parse(response.body)["deploys"].pluck("version")
+      assert_equal ["prod1"], response.parsed_body["deploys"].pluck("version")
     end
 
     test "404s for another organization's application" do
@@ -240,12 +240,12 @@ class DestinationsControllerTest < ActionDispatch::IntegrationTest
 
       assert_response :ok
 
-      body = JSON.parse(response.body)
+      body = response.parsed_body
       assert_equal "production", body["display_name"]
       assert_equal "main", body["branch"]
-      refute body["locked"]
-      refute body["auto_lock_outside_business_hours"]
-      refute body["outside_business_hours"]
+      assert_not body["locked"]
+      assert_not body["auto_lock_outside_business_hours"]
+      assert_not body["outside_business_hours"]
     end
 
     test "a destination with a blank name reports as default" do
@@ -257,7 +257,7 @@ class DestinationsControllerTest < ActionDispatch::IntegrationTest
         headers: auth_headers(@user.token)
 
       assert_response :ok
-      assert_equal "default", JSON.parse(response.body)["display_name"]
+      assert_equal "default", response.parsed_body["display_name"]
     end
   end
 end

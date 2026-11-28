@@ -16,6 +16,7 @@ module UrlSafety
     addresses.each do |address|
       ip = IPAddr.new(address)
       next unless blocked?(ip)
+
       raise BlockedHostError, "blocked address: #{address}"
     end
 

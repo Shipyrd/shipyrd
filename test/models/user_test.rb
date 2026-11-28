@@ -41,7 +41,7 @@ class UserTest < ActiveSupport::TestCase
 
   it "github_user?" do
     user = build(:user, username: "https://gitlab.com/nick")
-    refute user.github_user?
+    assert_not user.github_user?
 
     user.username = "https://github.com/nick"
     assert user.github_user?
@@ -50,7 +50,7 @@ class UserTest < ActiveSupport::TestCase
   it "github_username" do
     user = build(:user, username: "https://gitlab.com/nick")
 
-    refute user.github_username
+    assert_not user.github_username
 
     user.username = "https://github.com/nick"
 

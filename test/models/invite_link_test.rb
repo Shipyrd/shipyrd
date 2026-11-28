@@ -23,7 +23,7 @@ class InviteLinkTest < ActiveSupport::TestCase
 
   test "admin invite links are single_use" do
     assert build(:invite_link, role: :admin).single_use?
-    refute build(:invite_link, role: :user).single_use?
+    assert_not build(:invite_link, role: :user).single_use?
   end
 
   test "accept! on an admin link marks redemption and refuses reuse" do
@@ -38,7 +38,7 @@ class InviteLinkTest < ActiveSupport::TestCase
     assert_equal user_a, invite_link.redeemed_by
 
     assert_raises(InviteLink::AlreadyRedeemed) { invite_link.accept!(user_b) }
-    refute invite_link.organization.memberships.exists?(user: user_b)
+    assert_not invite_link.organization.memberships.exists?(user: user_b)
   end
 
   test "accept! on a user link allows multiple redemptions and leaves redeemed_at nil" do
@@ -66,7 +66,7 @@ class InviteLinkTest < ActiveSupport::TestCase
     admin_link.accept!(create(:user))
     user_link.accept!(create(:user))
 
-    refute_includes InviteLink.active, admin_link.reload
+    assert_not_includes InviteLink.active, admin_link.reload
     assert_includes InviteLink.active, user_link.reload
   end
 end

@@ -6,6 +6,8 @@ class OrganizationsController < ApplicationController
     @organization = Organization.new
   end
 
+  def edit; end
+
   def create
     @organization = Organization.new(organization_params)
 
@@ -29,9 +31,6 @@ class OrganizationsController < ApplicationController
     else
       redirect_to root_path, alert: "Organization not found"
     end
-  end
-
-  def edit
   end
 
   def update
@@ -62,6 +61,6 @@ class OrganizationsController < ApplicationController
 
   # Only allow a list of trusted parameters through.
   def organization_params
-    params.require(:organization).permit(:name, :time_zone, :business_hours_start, :business_hours_end)
+    params.expect(organization: %i[name time_zone business_hours_start business_hours_end])
   end
 end

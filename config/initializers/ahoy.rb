@@ -1,12 +1,16 @@
-class Ahoy::Store < Ahoy::DatabaseStore
-  def track_visit(data)
-    return if ENV["COMMUNITY_EDITION"] != "0"
-    super
-  end
+module Ahoy
+  class Store < Ahoy::DatabaseStore
+    def track_visit(data)
+      return if ENV["COMMUNITY_EDITION"] != "0"
 
-  def track_event(data)
-    return if ENV["COMMUNITY_EDITION"] != "0"
-    super
+      super
+    end
+
+    def track_event(data)
+      return if ENV["COMMUNITY_EDITION"] != "0"
+
+      super
+    end
   end
 end
 

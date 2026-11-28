@@ -36,14 +36,16 @@ class Slack
     end
 
     def lock_cell(destination)
-      emoji, text = destination.locked? ?
-        ["red_circle", " locked by #{destination.locked_by}"] :
-        ["large_green_circle", " unlocked"]
+      emoji, text = if destination.locked?
+                      ["red_circle", " locked by #{destination.locked_by}"]
+                    else
+                      ["large_green_circle", " unlocked"]
+                    end
 
       rich_text_section_cell([
-        {type: "emoji", name: emoji},
-        {type: "text", text: text}
-      ])
+                               {type: "emoji", name: emoji},
+                               {type: "text", text: text}
+                             ])
     end
 
     def deploy_cell(destination)
@@ -57,9 +59,9 @@ class Slack
 
       if sha.present? && repo_url.present?
         rich_text_section_cell([
-          {type: "link", url: "#{repo_url}/commit/#{sha}", text: short_sha},
-          {type: "text", text: suffix}
-        ])
+                                 {type: "link", url: "#{repo_url}/commit/#{sha}", text: short_sha},
+                                 {type: "text", text: suffix}
+                               ])
       else
         {type: "raw_text", text: "#{short_sha}#{suffix}"}
       end
@@ -67,13 +69,13 @@ class Slack
 
     def app_name_cell(application)
       rich_text_section_cell([
-        {
-          type: "link",
-          url: application_url(application, host: ENV["SHIPYRD_HOST"], protocol: "https"),
-          text: application.name
-        },
-        {type: "text", text: " (`#{application.slug}`)"}
-      ])
+                               {
+                                 type: "link",
+                                 url: application_url(application, host: ENV.fetch("SHIPYRD_HOST", nil), protocol: "https"),
+                                 text: application.name
+                               },
+                               {type: "text", text: " (`#{application.slug}`)"}
+                             ])
     end
 
     def rich_text_section_cell(elements)

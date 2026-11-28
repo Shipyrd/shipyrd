@@ -23,16 +23,16 @@ class WebhooksController < ApplicationController
   private
 
   def set_application
-    @application = current_organization.applications.find(params[:application_id])
+    @application = current_organization.applications.find(params.expect(:application_id))
   end
 
   def set_webhook
-    @webhook = @application.webhooks.find(params[:id])
+    @webhook = @application.webhooks.find(params.expect(:id))
   end
 
   def webhook_params
-    params.require(:webhook).permit(
-      :url
+    params.expect(
+      webhook: [:url]
     )
   end
 end

@@ -15,26 +15,26 @@ class DeploysController < ApplicationController
   private
 
   def ensure_json_format
-    unless request.format.json?
-      render json: {error: "Only JSON format is supported"}, status: :not_acceptable
-    end
+    return if request.format.json?
+
+    render json: {error: "Only JSON format is supported"}, status: :not_acceptable
   end
 
   def deploy_params
-    params.require(:deploy).permit(
-      :recorded_at,
-      :status,
-      :performer,
-      :commit_message,
-      :version,
-      :service_version,
-      :service,
-      :hosts,
-      :command,
-      :subcommand,
-      :destination,
-      :role,
-      :runtime
+    params.expect(
+      deploy: %i[recorded_at
+                 status
+                 performer
+                 commit_message
+                 version
+                 service_version
+                 service
+                 hosts
+                 command
+                 subcommand
+                 destination
+                 role
+                 runtime]
     )
   end
 end

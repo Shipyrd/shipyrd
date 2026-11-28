@@ -9,31 +9,31 @@ ruby file: ".ruby-version"
 gem "bcrypt", "~> 3.1.22"
 gem "bootsnap", require: false
 gem "dotenv"
+gem "mysql2", "~> 0.5.7"
 gem "openssl"
 gem "puma", ">= 5.0"
-gem "mysql2", "~> 0.5.7"
 gem "rails", "~> 8.1.4"
 
 # Assets
-gem "propshaft"
 gem "importmap-rails"
-gem "turbo-rails"
+gem "propshaft"
 gem "stimulus-rails"
+gem "turbo-rails"
 
 # 3rd Party
-gem "faraday" # Already required by oauth2 and github_api but using it directly
-gem "faraday-retry"
-gem "octokit"
-gem "honeybadger"
-gem "oauth2"
-gem "scout_apm"
 gem "ahoy_matey"
 gem "blazer"
-gem "postmark-rails"
+gem "buttondown", "~> 0.3.0"
+gem "faraday" # Already required by oauth2 and github_api but using it directly
+gem "faraday-retry"
+gem "honeybadger"
 gem "mjml-rails"
 gem "mrml"
+gem "oauth2"
+gem "octokit"
+gem "postmark-rails"
+gem "scout_apm"
 gem "stripe"
-gem "buttondown", "~> 0.3.0"
 
 # Jobs/Cable
 gem "mission_control-jobs"
@@ -53,25 +53,37 @@ group :development, :test do
   gem "debug", platforms: %i[mri windows]
   gem "factory_bot_rails"
   gem "pry"
-  gem "standard"
-  gem "standard-rails"
+
+  # Lint. RuboCop directly — no omakase.
+  gem "rubocop", require: false
+  gem "rubocop-performance", require: false
+  gem "rubocop-rails", require: false
+
+  # Test coverage.
+  gem "simplecov", require: false
+
+  # Flags methods and classes changed without tests [https://github.com/grodowski/undercover]
+  gem "undercover", require: false
+
+  # Executable architecture rules [https://archspecrb.dev]
+  gem "archspec", require: false
 end
 
 group :development do
-  gem "letter_opener"
   gem "guard"
   gem "guard-minitest"
-  gem "guard-standardrb"
+  gem "guard-rubocop"
   gem "hotwire-livereload"
+  gem "letter_opener"
   gem "reactionview"
   gem "web-console"
 end
 
 group :test do
   gem "capybara"
-  gem "selenium-webdriver"
   gem "launchy"
   gem "minitest-spec-rails"
   gem "mocha"
+  gem "selenium-webdriver"
   gem "webmock"
 end

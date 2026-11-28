@@ -13,7 +13,7 @@ class InviteLink < ApplicationRecord
 
   before_validation :set_expiration
 
-  scope :active, -> {
+  scope :active, lambda {
     where(deactivated_at: nil, expires_at: Time.current..)
       .where("role != ? OR redeemed_at IS NULL", roles[:admin])
   }

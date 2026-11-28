@@ -15,6 +15,6 @@ class IncomingWebhook < ApplicationRecord
   end
 
   def url
-    "https://#{ENV["SHIPYRD_HOOKS_HOST"]}/incoming/#{provider}/#{token}"
+    "https://#{ENV.fetch("SHIPYRD_HOOKS_HOST", nil)}/incoming/#{provider}/#{token}"
   end
 end

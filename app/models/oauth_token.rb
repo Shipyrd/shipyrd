@@ -19,7 +19,7 @@ class OauthToken < ApplicationRecord
   SCOPES = {
     slack: "identify,incoming-webhook,chat:write:bot",
     slack_bot: "commands,users:read,users:read.email"
-  }
+  }.freeze
 
   def user_token?
     user.present? && application.blank?
@@ -36,14 +36,14 @@ class OauthToken < ApplicationRecord
   end
 
   def notify(event, details)
-    if provider == "slack"
-      Slack.new(token).notify(
-        event,
-        details.merge(
-          channel_id: extra_data["channel_id"]
-        )
+    return unless provider == "slack"
+
+    Slack.new(token).notify(
+      event,
+      details.merge(
+        channel_id: extra_data["channel_id"]
       )
-    end
+    )
   end
 
   def self.configured_providers
@@ -116,7 +116,7 @@ class OauthToken < ApplicationRecord
 
       github_emails.each do |email|
         next unless email[:verified]
-        next if /noreply\.github\.com/.match?(email[:email])
+        next if email[:email].to_s.include?("noreply.github.com")
 
         user.email_addresses.find_or_create_by!(email: email[:email])
       end
@@ -131,23 +131,23 @@ class OauthToken < ApplicationRecord
     case provider
     when "slack"
       {
-        client_id: ENV["SHIPYRD_SLACK_CLIENT_ID"],
-        client_secret: ENV["SHIPYRD_SLACK_SECRET"],
+        client_id: ENV.fetch("SHIPYRD_SLACK_CLIENT_ID", nil),
+        client_secret: ENV.fetch("SHIPYRD_SLACK_SECRET", nil),
         site: "https://slack.com",
         token_url: "/api/oauth.access"
       }
     when "slack_bot"
       {
-        client_id: ENV["SHIPYRD_SLACK_CLIENT_ID"],
-        client_secret: ENV["SHIPYRD_SLACK_SECRET"],
+        client_id: ENV.fetch("SHIPYRD_SLACK_CLIENT_ID", nil),
+        client_secret: ENV.fetch("SHIPYRD_SLACK_SECRET", nil),
         site: "https://slack.com",
         authorize_url: "/oauth/v2/authorize",
         token_url: "/api/oauth.v2.access"
       }
     when "github"
       {
-        client_id: ENV["SHIPYRD_GITHUB_CLIENT_ID"],
-        client_secret: ENV["SHIPYRD_GITHUB_SECRET"],
+        client_id: ENV.fetch("SHIPYRD_GITHUB_CLIENT_ID", nil),
+        client_secret: ENV.fetch("SHIPYRD_GITHUB_SECRET", nil),
         site: "https://github.com",
         authorize_url: "/login/oauth/authorize",
         token_url: "/login/oauth/access_token"

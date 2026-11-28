@@ -25,8 +25,7 @@ class WeeklyDeploySummaryJob < ApplicationJob
     Deploy.joins(:application)
       .where(applications: {organization_id: organization.id})
       .where(status: "post-deploy")
-      .where(created_at: 30.days.until(period_end)..period_end)
-      .exists?
+      .exists?(created_at: 30.days.until(period_end)..period_end)
   end
 
   def completed_deploys(organization, period_start, period_end)

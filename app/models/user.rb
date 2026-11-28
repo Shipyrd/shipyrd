@@ -59,11 +59,11 @@ class User < ApplicationRecord
 
     return user.display_name if user
 
-    /github\.com/.match?(performer) ? performer.split("/").last : performer
+    performer.to_s.include?("github.com") ? performer.split("/").last : performer
   end
 
   def self.lookup_user(organization_id, performer)
-    if /github\.com/.match?(performer)
+    if performer.to_s.include?("github.com")
       Organization.find(organization_id).users.find_by(username: performer)
     elsif /@/.match?(performer)
       EmailAddress.find_by(email: performer)&.user
@@ -71,7 +71,7 @@ class User < ApplicationRecord
   end
 
   def github_user?
-    username =~ /github\.com/
+    username.to_s.include?("github.com")
   end
 
   def github_username
@@ -100,6 +100,7 @@ class User < ApplicationRecord
 
   def enqueue_add_to_buttondown
     return if ENV["COMMUNITY_EDITION"] != "0"
+
     AddToButtondownJob.perform_later(id, ip_address: Current.request_ip)
   end
 

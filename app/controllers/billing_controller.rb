@@ -11,7 +11,7 @@ class BillingController < ApplicationController
       cancel_url: root_url,
       allow_promotion_codes: true,
       line_items: [{
-        price: ENV["SHIPYRD_STRIPE_PRICE_ID"],
+        price: ENV.fetch("SHIPYRD_STRIPE_PRICE_ID", nil),
         quantity: 1
       }]
     )

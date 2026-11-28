@@ -20,7 +20,7 @@ class ApplicationControllerTest < ActionDispatch::IntegrationTest
     assert ApplicationController.new.community_edition?
 
     ENV["COMMUNITY_EDITION"] = "0"
-    refute ApplicationController.new.community_edition?
+    assert_not ApplicationController.new.community_edition?
 
     ENV.delete("COMMUNITY_EDITION")
     assert ApplicationController.new.community_edition?
@@ -43,7 +43,7 @@ class ApplicationControllerTest < ActionDispatch::IntegrationTest
       get applications_url, headers: {Accept: "application/json"}
 
       assert_response :unauthorized
-      response_data = JSON.parse(response.body)
+      response_data = response.parsed_body
       assert_equal "Authorization token required", response_data["error"]
     end
 
@@ -51,7 +51,7 @@ class ApplicationControllerTest < ActionDispatch::IntegrationTest
       get applications_url, headers: {Authorization: "Bearer invalid_token", Accept: "application/json"}
 
       assert_response :unauthorized
-      response_data = JSON.parse(response.body)
+      response_data = response.parsed_body
       assert_equal "Invalid token", response_data["error"]
     end
 
@@ -91,7 +91,7 @@ class ApplicationControllerTest < ActionDispatch::IntegrationTest
         headers: {Authorization: "Bearer #{@user.token}", Accept: "application/json"}
 
       assert_response :unauthorized
-      response_data = JSON.parse(response.body)
+      response_data = response.parsed_body
       assert_equal "Invalid token", response_data["error"]
     end
 
@@ -106,7 +106,7 @@ class ApplicationControllerTest < ActionDispatch::IntegrationTest
       get application_url(other_application), headers: {Authorization: "Bearer #{@user.token}", Accept: "application/json"}
 
       assert_response :not_found
-      response_data = JSON.parse(response.body)
+      response_data = response.parsed_body
       assert_equal "Not found", response_data["error"]
     end
   end
@@ -172,21 +172,21 @@ class ApplicationControllerTest < ActionDispatch::IntegrationTest
       get applications_url, headers: {Authorization: "bearer #{@user.token}", Accept: "application/json"}
 
       assert_response :unauthorized
-      assert_equal "Invalid token", JSON.parse(response.body)["error"]
+      assert_equal "Invalid token", response.parsed_body["error"]
     end
 
     test "rejects a lowercase bearer scheme carrying an invalid token" do
       get applications_url, headers: {Authorization: "bearer nope", Accept: "application/json"}
 
       assert_response :unauthorized
-      assert_equal "Invalid token", JSON.parse(response.body)["error"]
+      assert_equal "Invalid token", response.parsed_body["error"]
     end
 
     test "rejects a bearer scheme with only whitespace" do
       get applications_url, headers: {Authorization: "Bearer   ", Accept: "application/json"}
 
       assert_response :unauthorized
-      assert_equal "Invalid token", JSON.parse(response.body)["error"]
+      assert_equal "Invalid token", response.parsed_body["error"]
     end
 
     test "accepts a quoted token" do
@@ -213,7 +213,7 @@ class ApplicationControllerTest < ActionDispatch::IntegrationTest
         headers: auth_headers(@user.token).merge(Accept: "application/json")
 
       assert_response :ok
-      assert_equal [@application2.id], JSON.parse(response.body).pluck("id")
+      assert_equal [@application2.id], response.parsed_body.pluck("id")
     end
 
     test "ignores organization_id without a token" do
@@ -233,7 +233,7 @@ class ApplicationControllerTest < ActionDispatch::IntegrationTest
         headers: auth_headers(@user.token).merge(Accept: "application/json")
 
       assert_response :not_found
-      assert_equal "Not found", JSON.parse(response.body)["error"]
+      assert_equal "Not found", response.parsed_body["error"]
     end
   end
 end

@@ -1,5 +1,5 @@
 Rails.application.routes.draw do
-  get "up", to: ->(env) {
+  get "up", to: lambda { |_env|
     ActiveRecord::Migrator.current_version
 
     [200, {}, [""]]

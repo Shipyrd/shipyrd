@@ -8,7 +8,7 @@ class UserEmailVerificationTest < ActiveSupport::TestCase
 
   test "email_verified? returns false when email_verified_at is nil" do
     user = build(:user, :unverified)
-    refute user.email_verified?
+    assert_not user.email_verified?
   end
 
   test "verification_grace_period? returns true within 7 days" do
@@ -18,12 +18,12 @@ class UserEmailVerificationTest < ActiveSupport::TestCase
 
   test "verification_grace_period? returns false after 7 days" do
     user = build(:user, :verification_required)
-    refute user.verification_grace_period?
+    assert_not user.verification_grace_period?
   end
 
   test "verification_grace_period? returns false when verified" do
     user = build(:user, email_verified_at: Time.current, created_at: 1.day.ago)
-    refute user.verification_grace_period?
+    assert_not user.verification_grace_period?
   end
 
   test "verification_required? returns true after 7 days without verification" do
@@ -33,12 +33,12 @@ class UserEmailVerificationTest < ActiveSupport::TestCase
 
   test "verification_required? returns false during grace period" do
     user = build(:user, :grace_period)
-    refute user.verification_required?
+    assert_not user.verification_required?
   end
 
   test "verification_required? returns false when verified" do
     user = build(:user, email_verified_at: Time.current)
-    refute user.verification_required?
+    assert_not user.verification_required?
   end
 
   test "generates_token_for email_verification" do

@@ -19,19 +19,19 @@ class CleanupOldDeploysJobTest < ActiveSupport::TestCase
 
       CleanupOldDeploysJob.perform_now
 
-      refute Deploy.exists?(old_deploy.id)
+      assert_not Deploy.exists?(old_deploy.id)
       assert Deploy.exists?(recent_deploy.id)
     end
 
     it "keeps the last 10 deploys even if all are older than 90 days" do
-      deploys = 12.times.map { |i| create_deploy(age_in_days: 100 + i) }
+      deploys = Array.new(12) { |i| create_deploy(age_in_days: 100 + i) }
 
       CleanupOldDeploysJob.perform_now
 
       assert_equal 10, application.deploys.count
       # The 2 oldest should be deleted
-      refute Deploy.exists?(deploys.last.id)
-      refute Deploy.exists?(deploys[-2].id)
+      assert_not Deploy.exists?(deploys.last.id)
+      assert_not Deploy.exists?(deploys[-2].id)
     end
 
     it "does not delete anything when there are fewer than 10 deploys" do
@@ -60,7 +60,7 @@ class CleanupOldDeploysJobTest < ActiveSupport::TestCase
 
       CleanupOldDeploysJob.perform_now
 
-      refute Deploy.exists?(old_deploy.id)
+      assert_not Deploy.exists?(old_deploy.id)
       # other_app only has 1 deploy (< MINIMUM_KEPT), so it's kept
       assert Deploy.exists?(other_old.id)
     end

@@ -56,7 +56,7 @@ class DeploysControllerTest < ActionDispatch::IntegrationTest
 
       assert_response :unprocessable_content
 
-      response_data = JSON.parse(response.body)
+      response_data = response.parsed_body
       assert response_data["errors"]
     end
 
@@ -99,7 +99,7 @@ class DeploysControllerTest < ActionDispatch::IntegrationTest
 
         assert_response :unprocessable_content
 
-        response_data = JSON.parse(response.body)
+        response_data = response.parsed_body
         assert response_data["errors"].key?("lock")
       end
     end
@@ -190,7 +190,7 @@ class DeploysControllerTest < ActionDispatch::IntegrationTest
         }
 
       assert_response :unprocessable_content
-      assert JSON.parse(response.body).dig("errors", "lock").present?
+      assert response.parsed_body.dig("errors", "lock").present?
     end
 
     test "should reject non-JSON requests" do
@@ -208,7 +208,7 @@ class DeploysControllerTest < ActionDispatch::IntegrationTest
         headers: auth_headers(@token)
 
       assert_response :not_acceptable
-      response_data = JSON.parse(response.body)
+      response_data = response.parsed_body
       assert_equal "Only JSON format is supported", response_data["error"]
     end
   end

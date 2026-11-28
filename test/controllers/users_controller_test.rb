@@ -231,7 +231,7 @@ class UsersControllerTest < ActionDispatch::IntegrationTest
         patch user_url(@user), params: {user: {weekly_deploy_summary: "0"}}
         assert_redirected_to edit_user_url(@user)
 
-        refute @user.reload.weekly_deploy_summary?
+        assert_not @user.reload.weekly_deploy_summary?
       end
     end
   end
