@@ -16,11 +16,11 @@ class Incoming::SlackController < ApplicationController
       destination = find_destination(app_name, destination_name)
       return unless destination
 
-      if destination.locked?
-        slack_respond(":red_circle: *#{destination.application.name}* (#{destination.display_name}) is already locked by #{destination.locked_by}.")
-      else
+      begin
         destination.lock!(actor)
         slack_respond(":red_circle: <@#{params[:user_id]}> locked *#{destination.application.name}* (#{destination.display_name}).", in_channel: true)
+      rescue Destination::AlreadyLocked
+        slack_respond(":red_circle: *#{destination.application.name}* (#{destination.display_name}) is already locked by #{destination.locked_by}.")
       end
 
     when "unlock"

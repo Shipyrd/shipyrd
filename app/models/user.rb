@@ -4,6 +4,7 @@ require "json"
 class User < ApplicationRecord
   has_many :memberships, dependent: :destroy
   has_many :organizations, through: :memberships, counter_cache: true
+  has_many :applications, through: :organizations
   has_many :deploys, foreign_key: :performer, primary_key: :username, inverse_of: "user"
   has_many :email_addresses, dependent: :destroy
   has_many :oauth_tokens, dependent: :destroy

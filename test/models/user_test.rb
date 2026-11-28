@@ -16,6 +16,18 @@ class UserTest < ActiveSupport::TestCase
     end
   end
 
+  it "applications are those of every organization the user belongs to" do
+    user = create(:user)
+    acme = create(:organization)
+    side = create(:organization)
+    [acme, side].each { |organization| organization.memberships.create!(user: user) }
+    web = create(:application, organization: acme)
+    hobby = create(:application, organization: side)
+    create(:application) # in an organization the user is not in
+
+    assert_equal [web, hobby].sort_by(&:id), user.applications.order(:id).to_a
+  end
+
   it "display_name" do
     user = build(:user, username: "https://github.com/username")
 

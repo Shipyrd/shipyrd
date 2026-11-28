@@ -29,9 +29,7 @@ Rails.application.routes.draw do
     end
   end
   resource :session
-  namespace :api do
-    get "me", to: "me#show", defaults: {format: :json}
-  end
+  get "me", to: "users#edit", as: :me
   resources :invite_links
   resources :deploys
   get "billing/setup", to: "billing#setup", as: :billing_setup

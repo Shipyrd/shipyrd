@@ -41,7 +41,23 @@ class DestinationsController < ApplicationController
   end
 
   def lock
-    @destination.lock!(current_user)
+    begin
+      @destination.lock!(current_user)
+    rescue Destination::AlreadyLocked => error
+      unless @destination.locker == current_user
+        respond_to do |format|
+          format.html { redirect_to root_path, alert: error.message }
+          format.json do
+            render json: {
+              error: error.message,
+              locked_by: @destination.locked_by,
+              locked_at: @destination.locked_at
+            }, status: :conflict
+          end
+        end
+        return
+      end
+    end
 
     respond_to do |format|
       format.html { redirect_to root_path }
@@ -66,16 +82,52 @@ class DestinationsController < ApplicationController
     limit.positive? ? limit.clamp(1, DEFAULT_DEPLOYS_LIMIT) : DEFAULT_DEPLOYS_LIMIT
   end
 
-  # Use callbacks to share common setup or constraints between actions.
   def set_application
-    @application = current_organization.applications.find(params[:application_id])
+    @application = if request.format.json?
+      application_for_api
+    else
+      current_organization.applications.find(params[:application_id])
+    end
+  end
+
+  def application_for_api
+    identifier = params[:application_id].to_s
+    scope = current_user.applications
+    scope = scope.where(organization_id: params[:organization_id]) if params[:organization_id].present?
+
+    if identifier.match?(/\A\d+\z/) && (application = scope.find_by(id: identifier))
+      return application
+    end
+
+    matches = scope.where(slug: identifier).to_a
+
+    if matches.many?
+      organizations = current_user.organizations.where(id: matches.map(&:organization_id)).order(:name)
+
+      render json: {
+        error: "More than one of your organizations has an application with the slug #{identifier.inspect}. Pass organization_id.",
+        organizations: organizations.map { |organization| {id: organization.id, name: organization.name} }
+      }, status: :unprocessable_content
+      return
+    end
+
+    matches.first || raise(ActiveRecord::RecordNotFound)
   end
 
   def set_destination
     @destination = if request.format.json?
       # API usage - treat 'id' parameter as destination name
       id = (params[:id] == "default") ? nil : params[:id]
-      @application.destinations.find_by!(name: id)
+      destination = @application.destinations.find_by(name: id)
+
+      unless destination
+        render json: {
+          error: "Not found",
+          destinations: @application.destinations.order(:name).map(&:display_name)
+        }, status: :not_found
+      end
+
+      destination
     else
       # Web usage - treat 'id' parameter as actual ID
       @application.destinations.find(params[:id])

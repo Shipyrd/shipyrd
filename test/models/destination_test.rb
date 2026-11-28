@@ -188,4 +188,86 @@ class DestinationTest < ActiveSupport::TestCase
 
     refute destination.new_servers_available?
   end
+
+  describe "lock!" do
+    setup do
+      @destination = create(:destination, application: @application)
+      @ada = create(:user)
+      @grace = create(:user)
+    end
+
+    it "locks a free destination and notifies once" do
+      @destination.expects(:dispatch_notifications).with(:lock, anything).once
+
+      @destination.lock!(@ada)
+
+      assert_equal @ada, @destination.reload.locker
+    end
+
+    it "raises AlreadyLocked for a locked destination, whoever holds it, and changes nothing" do
+      @destination.lock!(@grace)
+      locked_at = @destination.reload.locked_at
+      @destination.expects(:dispatch_notifications).never
+
+      [@ada, @grace].each do |user|
+        assert_raises(Destination::AlreadyLocked) { @destination.lock!(user) }
+      end
+
+      assert_equal locked_at, @destination.reload.locked_at
+    end
+
+    it "says who holds it" do
+      @destination.lock!(@grace)
+
+      error = assert_raises(Destination::AlreadyLocked) { @destination.lock!(@ada) }
+      assert_equal "#{@destination.display_name} is already locked by #{@grace.display_name}.", error.message
+    end
+
+    # A caller holding a stale copy: someone locked it since this one was
+    # loaded. The row lock reloads, so the check is made on the truth.
+    it "checks the row as it is now, not as it was loaded" do
+      stale = Destination.find(@destination.id)
+      @destination.lock!(@grace)
+
+      assert_raises(Destination::AlreadyLocked) { stale.lock!(@ada) }
+      assert_equal @grace, stale.locker
+      assert_equal @grace, @destination.reload.locker
+    end
+  end
+
+  describe "unlock!" do
+    setup do
+      @destination = create(:destination, application: @application)
+      @ada = create(:user)
+      @grace = create(:user)
+    end
+
+    it "unlocks anyone's lock and notifies once" do
+      @destination.lock!(@grace)
+      @destination.expects(:dispatch_notifications).with(:unlock, anything).once
+
+      @destination.unlock!(@ada)
+
+      assert_not @destination.reload.locked?
+    end
+
+    it "is a no-op for a destination that is not locked, and notifies nothing" do
+      @destination.expects(:dispatch_notifications).never
+
+      @destination.unlock!(@ada)
+
+      assert_not @destination.reload.locked?
+    end
+
+    # Two unlocks at once: the second, even from a copy loaded while it was
+    # still locked, finds it unlocked under the row lock.
+    it "a second unlock from a stale copy is a no-op and notifies nothing" do
+      @destination.lock!(@grace)
+      stale = Destination.find(@destination.id)
+      @destination.unlock!(@ada)
+
+      stale.expects(:dispatch_notifications).never
+      stale.unlock!(@ada)
+    end
+  end
 end

@@ -8,3 +8,5 @@ json.organizations @organizations do |organization|
   json.active_subscription organization.active_subscription?
   json.admin organization.admin?(@user)
 end
+
+json.billing_url billing_checkout_url

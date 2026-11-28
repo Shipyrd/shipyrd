@@ -29,28 +29,28 @@ class RateLimitTest < ActionDispatch::IntegrationTest
 
   # The hosted MCP server sends every user from one address.
   test "each token holder gets their own allowance, even from one address" do
-    LIMIT.times { get api_me_url, headers: auth_headers(@ada.token) }
+    LIMIT.times { get me_url, headers: json_headers(@ada.token) }
     assert_response :ok
 
-    get api_me_url, headers: auth_headers(@ada.token)
+    get me_url, headers: json_headers(@ada.token)
     assert_response :too_many_requests
 
-    get api_me_url, headers: auth_headers(@grace.token)
+    get me_url, headers: json_headers(@grace.token)
     assert_response :ok
   end
 
   test "invalid tokens count against the address, so inventing them buys nothing" do
-    LIMIT.times { |i| get api_me_url, headers: auth_headers("invented-#{i}") }
+    LIMIT.times { |i| get me_url, headers: json_headers("invented-#{i}") }
     assert_response :unauthorized
 
-    get api_me_url, headers: auth_headers("invented-again")
+    get me_url, headers: json_headers("invented-again")
     assert_response :too_many_requests
   end
 
   test "a valid token is not held back by an address that is over its limit" do
-    LIMIT.times { |i| get api_me_url, headers: auth_headers("invented-#{i}") }
+    LIMIT.times { |i| get me_url, headers: json_headers("invented-#{i}") }
 
-    get api_me_url, headers: auth_headers(@ada.token)
+    get me_url, headers: json_headers(@ada.token)
     assert_response :ok
   end
 
@@ -63,7 +63,13 @@ class RateLimitTest < ActionDispatch::IntegrationTest
     post deploys_url, params: payload, headers: auth_headers(application.token), as: :json
     assert_response :too_many_requests
 
-    get api_me_url, headers: auth_headers(@ada.token)
+    get me_url, headers: json_headers(@ada.token)
     assert_response :ok
+  end
+
+  private
+
+  def json_headers(token)
+    {Accept: "application/json", **auth_headers(token)}
   end
 end

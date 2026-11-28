@@ -1,4 +1,6 @@
 class Destination < ApplicationRecord
+  class AlreadyLocked < StandardError; end
+
   belongs_to :application, optional: true, touch: true
   belongs_to :locker, class_name: "User", optional: true, foreign_key: :locked_by_user_id
   has_many :deploys, through: :application
@@ -46,21 +48,23 @@ class Destination < ApplicationRecord
   end
 
   def lock!(user)
-    update!(
-      locked_at: Time.current,
-      locker: user
-    )
+    under_row_lock do
+      raise AlreadyLocked, "#{display_name} is already locked by #{locked_by || "someone else"}." if locked?
 
-    dispatch_notifications(:lock, {locked_at: Time.current, user_id: user.id})
+      update!(locked_at: Time.current, locker: user)
+    end
+
+    dispatch_notifications(:lock, {locked_at: locked_at, user_id: user.id})
   end
 
   def unlock!(user)
-    update!(
-      locked_at: nil,
-      locker: nil
-    )
+    unlocked = under_row_lock do
+      next false unless locked?
 
-    dispatch_notifications(:unlock, {user_id: user.id})
+      update!(locked_at: nil, locker: nil)
+    end
+
+    dispatch_notifications(:unlock, {user_id: user.id}) if unlocked
   end
 
   def on_deck_url
@@ -100,5 +104,14 @@ class Destination < ApplicationRecord
 
   def production?
     name == "production"
+  end
+
+  private
+
+  def under_row_lock(&block)
+    self.class.transaction do
+      reload(lock: true)
+      block.call
+    end
   end
 end
