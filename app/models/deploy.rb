@@ -48,12 +48,8 @@ class Deploy < ApplicationRecord
     )
   end
 
-  attr_writer :previous_deploy
-
   def previous_deploy
-    return @previous_deploy if defined?(@previous_deploy)
-
-    @previous_deploy = application.deploys.where(
+    application.deploys.where(
       destination: destination,
       command: [:deploy, :setup],
       status: "post-deploy"

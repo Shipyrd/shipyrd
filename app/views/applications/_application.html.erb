@@ -30,9 +30,7 @@
     <% end %>
   </div>
 
-  <% destinations = application.destinations_by_recency %>
-
-  <% if destinations.empty? %>
+  <% if application.destinations.latest.empty? %>
     <div class="notification ">
       <p>
         <strong>Waiting for your first deploy...</strong>
@@ -43,6 +41,6 @@
       </p>
     </div>
   <% else %>
-    <%= render partial: "applications/destination", collection: destinations %>
+    <%= render partial: "applications/destination", collection: application.destinations.latest %>
   <% end %>
 </div>

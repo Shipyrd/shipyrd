@@ -1,5 +1,5 @@
 <% application = destination.application %>
-<% deploy = destination.latest_deploy %>
+<% deploy = application.latest_deploy(destination: destination.name) %>
 
 <article class="box mb-4">
   <div class="columns is-mobile">

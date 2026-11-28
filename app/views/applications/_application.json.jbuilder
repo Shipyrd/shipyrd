@@ -3,5 +3,5 @@ json.display_name application.display_name
 
 json.destinations application.destination_names
 
-json.destination_states application.destinations_by_name,
+json.destination_states application.destinations.order(:name).includes(:locker).uniq(&:name),
   partial: "destinations/destination", as: :destination
