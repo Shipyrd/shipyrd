@@ -1,4 +1,16 @@
 class Destination < ApplicationRecord
+  # Raised by #lock! when the destination is already locked, by anyone, the
+  # would-be locker included. Nothing was changed; #destination is reloaded, so
+  # its locker and locked_at say who holds it and since when.
+  class AlreadyLocked < StandardError
+    attr_reader :destination
+
+    def initialize(destination)
+      @destination = destination
+      super("#{destination.display_name} is already locked by #{destination.locked_by || "someone"}")
+    end
+  end
+
   belongs_to :application, optional: true, touch: true
   belongs_to :locker, class_name: "User", optional: true, foreign_key: :locked_by_user_id
   has_many :deploys, through: :application
@@ -45,13 +57,18 @@ class Destination < ApplicationRecord
     locker&.display_name
   end
 
+  # Locks the destination for user, or raises AlreadyLocked if it is locked
+  # already. The dashboard, the JSON API and Slack all lock through this, and it
+  # checks and locks under a row lock, so no two of them can both see the
+  # destination free and both lock it. Notifies once the lock is committed.
   def lock!(user)
-    update!(
-      locked_at: Time.current,
-      locker: user
-    )
+    under_row_lock do
+      raise AlreadyLocked, self if locked?
 
-    dispatch_notifications(:lock, {locked_at: Time.current, user_id: user.id})
+      update!(locked_at: Time.current, locker: user)
+    end
+
+    dispatch_notifications(:lock, {locked_at: locked_at, user_id: user.id})
   end
 
   def unlock!(user)
@@ -61,22 +78,6 @@ class Destination < ApplicationRecord
     )
 
     dispatch_notifications(:unlock, {user_id: user.id})
-  end
-
-  # Locks for user unless the destination is already locked, by anyone. Returns
-  # :locked, or :already_locked with nothing changed; #locker says by whom.
-  #
-  # The dashboard, the JSON API and Slack all lock through this, and it decides
-  # under a row lock, so no two of them can both see the destination free and
-  # both lock it. Not with_lock: that takes its row lock by calling lock!, which
-  # this class overrides to mean "lock for deploys".
-  def lock_unless_locked(user)
-    under_row_lock do
-      next :already_locked if locked?
-
-      lock!(user)
-      :locked
-    end
   end
 
   # Unlocks the destination, whoever holds the lock, unless it is not locked.
@@ -132,8 +133,10 @@ class Destination < ApplicationRecord
 
   private
 
-  # The block's value, decided and acted on with this row locked. `next`, not
-  # `return`, to leave the block: a return would leave the transaction too.
+  # The block's value, decided and acted on with this row locked. Not
+  # with_lock: that takes its row lock by calling lock!, which this class
+  # defines as "lock for deploys". Leave the block with `next`, not `return`,
+  # which would leave the transaction too; raising rolls it back.
   def under_row_lock(&block)
     self.class.transaction do
       reload(lock: true)

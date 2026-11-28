@@ -42,16 +42,16 @@ class DestinationsController < ApplicationController
 
   # Someone else's lock is refused, not taken over: it is theirs to release.
   # Locking a destination you already hold changes nothing and does not notify
-  # again. Destination#lock_unless_locked decides under a row lock, shared with
-  # Slack, so no two callers can both see it free and both lock it.
+  # again. Destination#lock! checks under a row lock shared with Slack, so no
+  # two callers can both see it free and both lock it.
   def lock
-    if @destination.lock_unless_locked(current_user) == :already_locked && @destination.locker != current_user
-      return render_lock_held(@destination.locked_by || "someone else")
-    end
-
-    respond_to do |format|
-      format.html { redirect_to root_path }
-      format.json { render :show, status: :ok }
+    @destination.lock!(current_user)
+    render_destination
+  rescue Destination::AlreadyLocked
+    if @destination.locker == current_user
+      render_destination
+    else
+      render_lock_held(@destination.locked_by || "someone else")
     end
   end
 
@@ -60,11 +60,7 @@ class DestinationsController < ApplicationController
   # at once.
   def unlock
     @destination.unlock_if_locked(current_user)
-
-    respond_to do |format|
-      format.html { redirect_to root_path }
-      format.json { render :show, status: :ok }
-    end
+    render_destination
   end
 
   private
@@ -73,6 +69,13 @@ class DestinationsController < ApplicationController
     limit = params[:limit].to_i
 
     limit.positive? ? limit.clamp(1, DEFAULT_DEPLOYS_LIMIT) : DEFAULT_DEPLOYS_LIMIT
+  end
+
+  def render_destination
+    respond_to do |format|
+      format.html { redirect_to root_path }
+      format.json { render :show, status: :ok }
+    end
   end
 
   def render_lock_held(held_by)
