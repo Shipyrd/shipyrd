@@ -1,11 +1,17 @@
 class ApplicationsController < ApplicationController
   skip_before_action :check_email_verification, only: %i[index new create]
-  before_action :check_payment_required
+  before_action :check_payment_required, unless: -> { request.format.json? }
   before_action :set_application, only: %i[show edit update destroy setup move_up move_down]
 
   # GET /applications or /applications.json
   def index
-    @applications = current_organization.applications.order(sort_order: :asc, created_at: :desc)
+    applications = if request.format.json? && params[:organization_id].blank?
+      current_user.applications.includes(:organization)
+    else
+      current_organization.applications
+    end
+
+    @applications = applications.order(sort_order: :asc, created_at: :desc)
   end
 
   # GET /applications/1 or /applications/1.json
