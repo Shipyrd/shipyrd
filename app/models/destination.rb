@@ -11,6 +11,17 @@ class Destination < ApplicationRecord
     end
   end
 
+  # Raised by #unlock! when the destination is not locked. Nothing was changed
+  # or notified.
+  class NotLocked < StandardError
+    attr_reader :destination
+
+    def initialize(destination)
+      @destination = destination
+      super("#{destination.display_name} is not locked")
+    end
+  end
+
   belongs_to :application, optional: true, touch: true
   belongs_to :locker, class_name: "User", optional: true, foreign_key: :locked_by_user_id
   has_many :deploys, through: :application
@@ -71,25 +82,17 @@ class Destination < ApplicationRecord
     dispatch_notifications(:lock, {locked_at: locked_at, user_id: user.id})
   end
 
+  # Unlocks the destination, whoever holds the lock, or raises NotLocked if it
+  # is not locked. Checks under the same row lock as #lock!, so two unlocks at
+  # once notify once. Notifies once the unlock is committed.
   def unlock!(user)
-    update!(
-      locked_at: nil,
-      locker: nil
-    )
+    under_row_lock do
+      raise NotLocked, self unless locked?
+
+      update!(locked_at: nil, locker: nil)
+    end
 
     dispatch_notifications(:unlock, {user_id: user.id})
-  end
-
-  # Unlocks the destination, whoever holds the lock, unless it is not locked.
-  # Returns :unlocked, or :not_locked with nothing changed or notified. Under the
-  # same row lock, so two unlocks at once notify once.
-  def unlock_if_locked(user)
-    under_row_lock do
-      next :not_locked unless locked?
-
-      unlock!(user)
-      :unlocked
-    end
   end
 
   def on_deck_url

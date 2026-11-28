@@ -236,7 +236,7 @@ class DestinationTest < ActiveSupport::TestCase
     end
   end
 
-  describe "unlock_if_locked" do
+  describe "unlock!" do
     setup do
       @destination = create(:destination, application: @application)
       @ada = create(:user)
@@ -247,17 +247,27 @@ class DestinationTest < ActiveSupport::TestCase
       @destination.lock!(@grace)
       @destination.expects(:dispatch_notifications).with(:unlock, anything).once
 
-      assert_equal :unlocked, @destination.unlock_if_locked(@ada)
+      @destination.unlock!(@ada)
+
       assert_not @destination.reload.locked?
     end
 
-    it "a second unlock, even from a stale copy, changes and notifies nothing" do
+    it "raises NotLocked for a destination that is not locked, and notifies nothing" do
+      @destination.expects(:dispatch_notifications).never
+
+      error = assert_raises(Destination::NotLocked) { @destination.unlock!(@ada) }
+      assert_equal "#{@destination.display_name} is not locked", error.message
+    end
+
+    # Two unlocks at once: the second, even from a copy loaded while it was
+    # still locked, finds it unlocked under the row lock.
+    it "a second unlock from a stale copy raises NotLocked and notifies nothing" do
       @destination.lock!(@grace)
       stale = Destination.find(@destination.id)
-      @destination.unlock_if_locked(@ada)
+      @destination.unlock!(@ada)
 
       stale.expects(:dispatch_notifications).never
-      assert_equal :not_locked, stale.unlock_if_locked(@ada)
+      assert_raises(Destination::NotLocked) { stale.unlock!(@ada) }
     end
   end
 end

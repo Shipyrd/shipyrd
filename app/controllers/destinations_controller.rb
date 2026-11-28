@@ -56,10 +56,12 @@ class DestinationsController < ApplicationController
   end
 
   # Anyone on the team can unlock, whoever holds the lock. A destination that is
-  # not locked is left alone, so nothing is notified twice, even for two unlocks
-  # at once.
+  # not locked is left alone and answers the same, so nothing is notified
+  # twice, even for two unlocks at once.
   def unlock
-    @destination.unlock_if_locked(current_user)
+    @destination.unlock!(current_user)
+    render_destination
+  rescue Destination::NotLocked
     render_destination
   end
 

@@ -31,10 +31,11 @@ class Incoming::SlackController < ApplicationController
       destination = find_destination(app_name, destination_name)
       return unless destination
 
-      if destination.unlock_if_locked(actor) == :not_locked
-        slack_respond(":large_green_circle: *#{destination.application.name}* (#{destination.display_name}) is not currently locked.")
-      else
+      begin
+        destination.unlock!(actor)
         slack_respond(":large_green_circle: <@#{params[:user_id]}> unlocked *#{destination.application.name}* (#{destination.display_name}).", in_channel: true)
+      rescue Destination::NotLocked
+        slack_respond(":large_green_circle: *#{destination.application.name}* (#{destination.display_name}) is not currently locked.")
       end
 
     when "status"
