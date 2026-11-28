@@ -88,11 +88,15 @@ class ApplicationsController < ApplicationController
 
   # Only allow a list of trusted parameters through.
   def application_params
+    # destinations_attributes is doubly nested on purpose. A single-bracket filter
+    # means "a hash with these scalar keys", which empties the index-keyed hash the
+    # nested form submits and drops an array of hashes outright; the doubled form
+    # accepts both, exactly as require(...).permit(...) did.
     params.expect(
       application: [:name,
                     :slug,
                     :repository_url,
-                    {destinations_attributes: %i[id name branch url _destroy]}]
+                    {destinations_attributes: [%i[id name branch url _destroy]]}]
     )
   end
 end

@@ -120,6 +120,17 @@ class DeployTest < ActiveSupport::TestCase
       assert_equal :deploy, Notification.last.event
       assert_equal details, Notification.last.details.except("recorded_at")
     end
+
+    it "on the first deploy to a destination that did not exist yet" do
+      create(:webhook, application: application)
+
+      # No destination is created up front on purpose. The create lifecycle looks it
+      # up during validation, before find_or_create_destination has run, so a
+      # memoized nil would make this notification disappear.
+      assert_difference("Notification.count") do
+        create(:deploy, application: application, service_version: "heyo@abcdef12", status: "post-deploy", destination: "staging")
+      end
+    end
   end
 
   describe "find or create destination" do

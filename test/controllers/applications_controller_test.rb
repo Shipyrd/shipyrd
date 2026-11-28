@@ -168,6 +168,23 @@ class ApplicationsControllerTest < ActionDispatch::IntegrationTest
       assert_redirected_to edit_application_url(@application)
     end
 
+    test "updating an application accepts nested destination attributes" do
+      # Guards the shape of the strong-parameters filter: destinations_attributes
+      # arrives as an index-keyed hash, which a single-bracket expect filter
+      # silently empties rather than rejecting.
+      assert_difference("@application.destinations.count") do
+        patch application_url(@application), params: {
+          application: {
+            name: @application.name,
+            repository_url: @application.repository_url,
+            destinations_attributes: {"0" => {name: "staging", branch: "main"}}
+          }
+        }
+      end
+
+      assert_equal "staging", @application.destinations.order(:id).last.name
+    end
+
     test "should move application up" do
       @application.update!(sort_order: 5)
 
