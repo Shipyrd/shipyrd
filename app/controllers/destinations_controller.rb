@@ -57,7 +57,6 @@ class DestinationsController < ApplicationController
           format.json do
             render json: {
               error: message,
-              code: "lock_held",
               locked_by: @destination.locked_by,
               locked_at: @destination.locked_at
             }, status: :conflict
@@ -122,7 +121,6 @@ class DestinationsController < ApplicationController
     end
 
     matches = scope.where(slug: identifier).to_a
-    return matches.first if matches.one?
 
     if matches.many?
       # Only the organizations that have this slug: the others are no use as an
@@ -131,15 +129,12 @@ class DestinationsController < ApplicationController
 
       render json: {
         error: "More than one of your organizations has an application with the slug #{identifier.inspect}. Pass organization_id.",
-        code: "ambiguous_application",
         organizations: organizations.map { |organization| {id: organization.id, name: organization.name} }
       }, status: :unprocessable_content
-    else
-      # The same {"error": "Not found"} as before, plus a code saying what.
-      render json: {error: "Not found", code: "application_not_found"}, status: :not_found
+      return
     end
 
-    nil
+    matches.first || raise(ActiveRecord::RecordNotFound)
   end
 
   def set_destination
@@ -148,12 +143,11 @@ class DestinationsController < ApplicationController
       id = (params[:id] == "default") ? nil : params[:id]
       destination = @application.destinations.find_by(name: id)
 
-      # The same {"error": "Not found"} as before, plus a code saying what, and
-      # the destinations that do exist.
+      # The same {"error": "Not found"} as before, plus the destinations that
+      # do exist.
       unless destination
         render json: {
           error: "Not found",
-          code: "destination_not_found",
           destinations: @application.destinations.order(:name).map(&:display_name)
         }, status: :not_found
       end

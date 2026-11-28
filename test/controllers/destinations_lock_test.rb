@@ -38,7 +38,6 @@ class DestinationsLockTest < ActionDispatch::IntegrationTest
 
     assert_response :conflict
     body = response.parsed_body
-    assert_equal "lock_held", body["code"]
     assert_equal @grace.display_name, body["locked_by"]
     assert body["locked_at"].present?
     assert_match "already locked by #{@grace.display_name}", body["error"]
@@ -86,7 +85,7 @@ class DestinationsLockTest < ActionDispatch::IntegrationTest
     assert_not @production.reload.locked?
   end
 
-  test "an unknown destination is the same 404 as before, plus a code and the real ones" do
+  test "an unknown destination is the same 404 as before, plus the real ones" do
     @application.destinations.create!(name: "staging")
 
     lock "shipyrd-web", "qa", as: @ada
@@ -94,7 +93,6 @@ class DestinationsLockTest < ActionDispatch::IntegrationTest
     assert_response :not_found
     body = response.parsed_body
     assert_equal "Not found", body["error"]
-    assert_equal "destination_not_found", body["code"]
     assert_equal ["production", "staging"], body["destinations"]
   end
 
@@ -136,15 +134,17 @@ class DestinationsLockTest < ActionDispatch::IntegrationTest
     lock "#{@application.id}-missing", "production", as: @ada
 
     assert_response :not_found
-    assert_equal "application_not_found", response.parsed_body["code"]
+    assert_equal({"error" => "Not found"}, response.parsed_body)
     assert_not @production.reload.locked?
   end
 
-  test "an unknown application is a 404" do
+  # The app's usual 404; a missing destination adds the real ones, so the two
+  # can be told apart by whether "destinations" is there.
+  test "an unknown application is the usual 404" do
     lock "nope", "production", as: @ada
 
     assert_response :not_found
-    assert_equal "application_not_found", response.parsed_body["code"]
+    assert_equal({"error" => "Not found"}, response.parsed_body)
   end
 
   test "an application in an organization you do not belong to is a 404, by slug or id" do
@@ -185,7 +185,6 @@ class DestinationsLockTest < ActionDispatch::IntegrationTest
 
     assert_response :unprocessable_content
     body = response.parsed_body
-    assert_equal "ambiguous_application", body["code"]
     assert_equal ["Acme", "Side project"], body["organizations"].pluck("name")
     assert_not @production.reload.locked?
 
