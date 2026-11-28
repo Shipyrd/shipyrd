@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class AddLockDetailsToDestinations < ActiveRecord::Migration[8.0]
   def change
     add_column :destinations, :locked_at, :datetime

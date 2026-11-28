@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require "active_support/core_ext/integer/time"
 
 Rails.application.configure do
@@ -35,9 +37,9 @@ Rails.application.configure do
   config.ssl_options = {redirect: {exclude: ->(request) { request.path == "/up" }}}
 
   # Log to STDOUT with the current request id as a default log tag.
-  config.log_tags = [
-    :request_id,
-    :remote_ip
+  config.log_tags = %i[
+    request_id
+    remote_ip
   ]
 
   config.logger = ActiveSupport::TaggedLogging.logger($stdout)
@@ -54,7 +56,7 @@ Rails.application.configure do
   # Replace the default in-process memory cache store with a durable alternative.
   # config.cache_store = :mem_cache_store
 
-  config.action_cable.allowed_request_origins = [ENV["SHIPYRD_HOST"]]
+  config.action_cable.allowed_request_origins = [ENV.fetch("SHIPYRD_HOST", nil)]
 
   # Enable locale fallbacks for I18n (makes lookups for any locale fall back to
   # the I18n.default_locale when a translation cannot be found).
@@ -67,17 +69,17 @@ Rails.application.configure do
       api_token: ENV.fetch("POSTMARK_API_KEY")
     }
   end
-  config.action_mailer.default_url_options = {host: ENV["SHIPYRD_HOST"], protocol: "https"}
+  config.action_mailer.default_url_options = {host: ENV.fetch("SHIPYRD_HOST", nil), protocol: "https"}
 
   # Do not dump schema after migrations.
   config.active_record.dump_schema_after_migration = false
 
   # Only use :id for inspections in production.
-  config.active_record.attributes_for_inspect = [:id, :created_at, :updated_at]
+  config.active_record.attributes_for_inspect = %i[id created_at updated_at]
 
   # Enable DNS rebinding protection and other `Host` header attacks.
   config.hosts = [
-    ENV["SHIPYRD_HOST"] # Allow requests from the configured host
+    ENV.fetch("SHIPYRD_HOST", nil) # Allow requests from the configured host
   ]
   config.hosts += [ENV["SHIPYRD_HOOKS_HOST"]] if ENV["SHIPYRD_HOOKS_HOST"]
   config.hosts += [ENV["SHIPYRD_BADGE_HOST"]] if ENV["SHIPYRD_BADGE_HOST"]

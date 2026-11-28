@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require "test_helper"
 
 class OrganizationTest < ActiveSupport::TestCase
@@ -5,7 +7,7 @@ class OrganizationTest < ActiveSupport::TestCase
     organization = create(:organization)
     user = create(:user)
 
-    refute organization.admin?(user)
+    assert_not organization.admin?(user)
 
     organization.memberships.create(user: user, role: :admin)
     assert organization.admin?(user)
@@ -13,13 +15,13 @@ class OrganizationTest < ActiveSupport::TestCase
 
   it "returns true for active_subscription? when status is active" do
     organization = create(:organization)
-    refute organization.active_subscription?
+    assert_not organization.active_subscription?
 
     organization.update!(stripe_subscription_status: "active")
     assert organization.active_subscription?
 
     organization.update!(stripe_subscription_status: "canceled")
-    refute organization.active_subscription?
+    assert_not organization.active_subscription?
   end
 
   describe "selected_time_zone" do
@@ -41,7 +43,7 @@ class OrganizationTest < ActiveSupport::TestCase
       organization = create(:organization, time_zone: nil)
 
       assert organization.within_business_hours?
-      refute organization.outside_business_hours?
+      assert_not organization.outside_business_hours?
     end
 
     it "returns true for within_business_hours? during business hours" do
@@ -53,7 +55,7 @@ class OrganizationTest < ActiveSupport::TestCase
       # Simulate 12:00 PM Central
       travel_to Time.find_zone("Central Time (US & Canada)").local(2026, 3, 12, 12, 0, 0) do
         assert organization.within_business_hours?
-        refute organization.outside_business_hours?
+        assert_not organization.outside_business_hours?
       end
     end
 
@@ -65,7 +67,7 @@ class OrganizationTest < ActiveSupport::TestCase
 
       # Simulate 8:00 PM Central
       travel_to Time.find_zone("Central Time (US & Canada)").local(2026, 3, 12, 20, 0, 0) do
-        refute organization.within_business_hours?
+        assert_not organization.within_business_hours?
         assert organization.outside_business_hours?
       end
     end
@@ -78,7 +80,7 @@ class OrganizationTest < ActiveSupport::TestCase
 
       # Simulate 7:00 AM Central
       travel_to Time.find_zone("Central Time (US & Canada)").local(2026, 3, 12, 7, 0, 0) do
-        refute organization.within_business_hours?
+        assert_not organization.within_business_hours?
       end
     end
 
@@ -100,7 +102,7 @@ class OrganizationTest < ActiveSupport::TestCase
         business_hours_end: 17)
 
       travel_to Time.find_zone("Central Time (US & Canada)").local(2026, 3, 12, 17, 0, 0) do
-        refute organization.within_business_hours?
+        assert_not organization.within_business_hours?
       end
     end
 
@@ -122,13 +124,13 @@ class OrganizationTest < ActiveSupport::TestCase
 
       # 10 AM should be outside business hours
       travel_to Time.find_zone("Central Time (US & Canada)").local(2026, 3, 12, 10, 0, 0) do
-        refute organization.within_business_hours?
+        assert_not organization.within_business_hours?
       end
     end
 
     it "business_hours_configured? returns false without time zone" do
       organization = create(:organization, time_zone: nil)
-      refute organization.business_hours_configured?
+      assert_not organization.business_hours_configured?
     end
 
     it "business_hours_configured? returns true with time zone" do

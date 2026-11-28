@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require "test_helper"
 
 class OauthTokensTest < ActiveSupport::TestCase
@@ -8,7 +10,7 @@ class OauthTokensTest < ActiveSupport::TestCase
 
   test "user_token? returns true when associated with a user and false otherwise" do
     assert OauthToken.new(user: @user, provider: :slack).user_token?
-    refute OauthToken.new(application: @application, provider: :slack).user_token?
+    assert_not OauthToken.new(application: @application, provider: :slack).user_token?
   end
 
   test "creates a channel" do

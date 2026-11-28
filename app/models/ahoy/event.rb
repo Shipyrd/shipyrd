@@ -1,8 +1,12 @@
-class Ahoy::Event < ApplicationRecord
-  self.table_name = "ahoy_events"
+# frozen_string_literal: true
 
-  include Ahoy::QueryMethods
+module Ahoy
+  class Event < ApplicationRecord
+    self.table_name = "ahoy_events"
 
-  belongs_to :visit
-  belongs_to :user, optional: true
+    include Ahoy::QueryMethods
+
+    belongs_to :visit
+    belongs_to :user, optional: true
+  end
 end

@@ -1,9 +1,10 @@
+# frozen_string_literal: true
+
 class ChannelsController < ApplicationController
   before_action :set_application
   before_action :set_channel
 
-  def edit
-  end
+  def edit; end
 
   def update
     respond_to do |format|
@@ -26,14 +27,14 @@ class ChannelsController < ApplicationController
   private
 
   def set_application
-    @application = current_organization.applications.find(params[:application_id])
+    @application = current_organization.applications.find(params.expect(:application_id))
   end
 
   def set_channel
-    @channel = @application.channels.find(params[:id])
+    @channel = @application.channels.find(params.expect(:id))
   end
 
   def channel_params
-    params.require(:channel).permit(events: [])
+    params.expect(channel: [{events: []}])
   end
 end

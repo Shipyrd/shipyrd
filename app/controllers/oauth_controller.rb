@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class OauthController < ApplicationController
   include Invitable
 
@@ -13,7 +15,7 @@ class OauthController < ApplicationController
     rotate_oauth_state!
 
     auth_url = client.auth_code.authorize_url(
-      scope: OauthToken::SCOPES[params[:provider].intern],
+      scope: OauthToken::SCOPES[params.expect(:provider).intern],
       state: oauth_session_state,
       redirect_uri: redirect_uri
     )
@@ -50,7 +52,7 @@ class OauthController < ApplicationController
   private
 
   def redirect_uri
-    oauth_callback_url(provider: params[:provider], host: ENV["SHIPYRD_HOST"], protocol: :https)
+    oauth_callback_url(provider: params[:provider], host: ENV.fetch("SHIPYRD_HOST", nil), protocol: :https)
   end
 
   ALLOWED_PROVIDERS = (OauthToken.providers.keys + %w[slack_bot]).freeze
@@ -71,7 +73,7 @@ class OauthController < ApplicationController
     return unless current_organization
     return if params[:application_id].blank?
 
-    session[:current_application_id] ||= current_organization.applications.find(params[:application_id]).id
+    session[:current_application_id] ||= current_organization.applications.find(params.expect(:application_id)).id
   end
 
   def handle_slack_bot_callback

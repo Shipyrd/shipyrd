@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 def sign_in_as(email, password)
   visit new_session_url
 

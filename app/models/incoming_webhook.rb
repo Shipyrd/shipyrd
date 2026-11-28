@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class IncomingWebhook < ApplicationRecord
   has_secure_token length: 64
   encrypts :token, deterministic: true
@@ -15,6 +17,6 @@ class IncomingWebhook < ApplicationRecord
   end
 
   def url
-    "https://#{ENV["SHIPYRD_HOOKS_HOST"]}/incoming/#{provider}/#{token}"
+    "https://#{ENV.fetch("SHIPYRD_HOOKS_HOST", nil)}/incoming/#{provider}/#{token}"
   end
 end

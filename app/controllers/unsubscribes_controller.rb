@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class UnsubscribesController < ApplicationController
   skip_before_action :authenticate
   skip_before_action :check_email_verification
@@ -7,9 +9,9 @@ class UnsubscribesController < ApplicationController
   def show
     @user = User.find_by_token_for(:unsubscribe, params[:id])
 
-    unless @user
-      redirect_to root_path, alert: "Invalid or expired unsubscribe link."
-    end
+    return if @user
+
+    redirect_to root_path, alert: "Invalid or expired unsubscribe link."
   end
 
   def update

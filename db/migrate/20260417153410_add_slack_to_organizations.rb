@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class AddSlackToOrganizations < ActiveRecord::Migration[8.1]
   def change
     add_column :organizations, :slack_team_id, :string

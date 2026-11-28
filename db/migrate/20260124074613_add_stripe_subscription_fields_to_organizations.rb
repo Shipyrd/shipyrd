@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class AddStripeSubscriptionFieldsToOrganizations < ActiveRecord::Migration[8.1]
   def change
     add_column :organizations, :stripe_subscription_id, :string

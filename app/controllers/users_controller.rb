@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class UsersController < ApplicationController
   include Invitable
 
@@ -14,8 +16,7 @@ class UsersController < ApplicationController
     @memberships = current_organization.memberships.includes(:user)
   end
 
-  def show
-  end
+  def show; end
 
   def new
     if current_user && @invite_link.present?
@@ -102,16 +103,16 @@ class UsersController < ApplicationController
   end
 
   def set_user
-    @user = current_organization.users.find(params[:id])
+    @user = current_organization.users.find(params.expect(:id))
   end
 
   def user_params
-    params.require(:user).permit(
-      :organization_name,
-      :email,
-      :name,
-      :password,
-      :weekly_deploy_summary
+    params.expect(
+      user: %i[organization_name
+               email
+               name
+               password
+               weekly_deploy_summary]
     )
   end
 end

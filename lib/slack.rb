@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class Slack
   attr_accessor :token
 
@@ -9,13 +11,13 @@ class Slack
     raise ArgumentError, "Invalid event" unless %i[deploy lock unlock].include?(event)
 
     emoji = case event
-    when :lock
-      ":red_circle:"
-    when :unlock
-      ":large_green_circle:"
-    when :deploy
-      ":rocket:"
-    end
+            when :lock
+              ":red_circle:"
+            when :unlock
+              ":large_green_circle:"
+            when :deploy
+              ":rocket:"
+            end
 
     message = "#{emoji} #{details[:user_name]} #{event}ed *#{details[:application_name]}*"
     message += " (_#{details[:destination_name]}_)" if details[:destination_name].present?

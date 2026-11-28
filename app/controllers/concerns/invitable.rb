@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 module Invitable
   extend ActiveSupport::Concern
 
@@ -20,6 +22,6 @@ module Invitable
 
     return unless community_edition?
 
-    redirect_to new_session_url if Organization.count.positive? && @invite_link.blank?
+    redirect_to new_session_url if Organization.exists? && @invite_link.blank?
   end
 end

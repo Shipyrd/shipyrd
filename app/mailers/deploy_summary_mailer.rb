@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class DeploySummaryMailer < ApplicationMailer
   def weekly_summary(user, organization, summary_data)
     @user = user

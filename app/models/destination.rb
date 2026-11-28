@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class Destination < ApplicationRecord
   class AlreadyLocked < StandardError; end
 
@@ -11,9 +13,7 @@ class Destination < ApplicationRecord
 
   broadcasts
 
-  def application_name
-    application.name
-  end
+  delegate :name, to: :application, prefix: true
 
   def new_servers_available?
     servers.where(last_connected_at: nil).any?
@@ -69,7 +69,7 @@ class Destination < ApplicationRecord
 
   def on_deck_url
     return nil if application.repository_url.blank?
-    return nil if latest_deployed_sha.blank? || latest_deployed_sha =~ /uncommitted/
+    return nil if latest_deployed_sha.blank? || latest_deployed_sha.include?("uncommitted")
     return nil if branch.blank?
 
     "#{application.repository_url}/compare/#{latest_deployed_sha}...#{branch}"
@@ -78,14 +78,14 @@ class Destination < ApplicationRecord
   def latest_deploy
     deploys.where(
       destination: name,
-      command: [:deploy, :setup]
+      command: %i[deploy setup]
     ).last
   end
 
   def latest_post_deploy
     deploys.where(
       destination: name,
-      command: [:deploy, :setup],
+      command: %i[deploy setup],
       status: "post-deploy"
     ).last
   end
@@ -108,10 +108,10 @@ class Destination < ApplicationRecord
 
   private
 
-  def under_row_lock(&block)
+  def under_row_lock(&)
     self.class.transaction do
       reload(lock: true)
-      block.call
+      yield
     end
   end
 end

@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class Deploy < ApplicationRecord
   before_validation :set_service_name
   before_create :find_or_create_destination
@@ -17,9 +19,9 @@ class Deploy < ApplicationRecord
   end
 
   def compare_url
-    return nil if /uncommitted/.match?(version)
-    return nil if !/(github|gitlab)\.com/.match?(application.repository_url)
-    return nil if !previous_deploy
+    return nil if version.to_s.include?("uncommitted")
+    return nil unless /(github|gitlab)\.com/.match?(application.repository_url)
+    return nil unless previous_deploy
 
     "#{application.repository_url}/compare/#{previous_deploy.version}...#{version}"
   end
@@ -51,7 +53,7 @@ class Deploy < ApplicationRecord
   def previous_deploy
     application.deploys.where(
       destination: destination,
-      command: [:deploy, :setup],
+      command: %i[deploy setup],
       status: "post-deploy"
     ).where.not(id: id).last
   end
@@ -67,7 +69,9 @@ class Deploy < ApplicationRecord
   end
 
   def target_destination
-    @target_destination ||= application.destinations.find_by(name: destination)
+    return @target_destination if defined?(@target_destination)
+
+    @target_destination = application.destinations.find_by(name: destination)
   end
 
   def progress_value
@@ -84,7 +88,7 @@ class Deploy < ApplicationRecord
 
   def destination_deploy_block_state
     return true if target_destination.blank?
-    return true if !target_destination.block_deploys?
+    return true unless target_destination.block_deploys?
 
     if target_destination.outside_business_hours?
       errors.add(:lock, "Destination is locked outside of business hours")

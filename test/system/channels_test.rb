@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require "application_system_test_case"
 
 class ChannelsTest < ApplicationSystemTestCase
@@ -27,7 +29,7 @@ class ChannelsTest < ApplicationSystemTestCase
 
     test "changing webhook settings" do
       webhook = create(:webhook, application: @application, user: @user)
-      webhook.channel.update(events: ["deploy", "lock"])
+      webhook.channel.update(events: %w[deploy lock])
 
       visit edit_application_path(@application)
 

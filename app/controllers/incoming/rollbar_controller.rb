@@ -1,39 +1,43 @@
-class Incoming::RollbarController < ApplicationController
-  protect_from_forgery with: :null_session
-  skip_before_action :authenticate
+# frozen_string_literal: true
 
-  before_action :validate_event
+module Incoming
+  class RollbarController < ApplicationController
+    protect_from_forgery with: :null_session
+    skip_before_action :authenticate
 
-  def create
-    application = IncomingWebhook.find_by!(
-      provider: :rollbar,
-      token: params[:token]
-    ).application
+    before_action :validate_event
 
-    deploy = params[:data][:deploy]
+    def create
+      application = IncomingWebhook.find_by!(
+        provider: :rollbar,
+        token: params.expect(:token)
+      ).application
 
-    finish_time = deploy[:finish_time].to_i
-    start_time = deploy[:start_time].to_i
-    pre_deploy = deploy[:status] == "started"
+      deploy = params[:data][:deploy]
 
-    application.deploys.create!(
-      destination: deploy[:environment],
-      recorded_at: pre_deploy ? Time.zone.at(start_time) : Time.zone.at(finish_time),
-      version: deploy[:revision],
-      performer: deploy[:local_username],
-      runtime: pre_deploy ? nil : finish_time - start_time,
-      commit_message: deploy[:comment],
-      command: "deploy",
-      status: pre_deploy ? "pre-deploy" : "post-deploy",
-      service_version: "#{application.service}@#{deploy[:revision].first(7)}"
-    )
+      finish_time = deploy[:finish_time].to_i
+      start_time = deploy[:start_time].to_i
+      pre_deploy = deploy[:status] == "started"
 
-    head :created
-  end
+      application.deploys.create!(
+        destination: deploy[:environment],
+        recorded_at: pre_deploy ? Time.zone.at(start_time) : Time.zone.at(finish_time),
+        version: deploy[:revision],
+        performer: deploy[:local_username],
+        runtime: pre_deploy ? nil : finish_time - start_time,
+        commit_message: deploy[:comment],
+        command: "deploy",
+        status: pre_deploy ? "pre-deploy" : "post-deploy",
+        service_version: "#{application.service}@#{deploy[:revision].first(7)}"
+      )
 
-  private
+      head :created
+    end
 
-  def validate_event
-    head :ok if params[:event_name] != "deploy"
+    private
+
+    def validate_event
+      head :ok if params[:event_name] != "deploy"
+    end
   end
 end

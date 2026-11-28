@@ -1,12 +1,11 @@
+# frozen_string_literal: true
+
 class EmailVerificationsController < ApplicationController
   skip_before_action :authenticate, only: :show
   skip_before_action :check_email_verification
   before_action :no_referrer, only: :show
 
   rate_limit to: 3, within: 1.hour, only: :create, with: -> { redirect_to new_email_verification_url, alert: "Try again later." }
-
-  def new
-  end
 
   def show
     user = User.find_by_token_for(:email_verification, params[:id])
@@ -18,6 +17,8 @@ class EmailVerificationsController < ApplicationController
       redirect_to new_session_path, alert: "Verification link is invalid or has expired."
     end
   end
+
+  def new; end
 
   def create
     UserMailer.email_verification(current_user).deliver_later

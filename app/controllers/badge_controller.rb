@@ -1,5 +1,7 @@
+# frozen_string_literal: true
+
 class BadgeController < ApplicationController
-  skip_before_action :authenticate, only: [:deploy, :lock]
+  skip_before_action :authenticate, only: %i[deploy lock]
   before_action :load_destination
 
   def deploy
@@ -17,9 +19,9 @@ class BadgeController < ApplicationController
   private
 
   def load_destination
-    application = Application.find_by!(badge_key: params[:application_id])
+    application = Application.find_by!(badge_key: params.expect(:application_id))
     @destination = application.destinations.find_by!(
-      name: (params[:id] == "default") ? nil : params[:id]
+      name: params.expect(:id) == "default" ? nil : params.expect(:id)
     )
   end
 end

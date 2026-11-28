@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class CreateAhoyVisitsAndEvents < ActiveRecord::Migration[8.1]
   def change
     create_table :ahoy_visits do |t| # rubocop:disable Rails/CreateTableWithTimestamps
@@ -10,7 +12,7 @@ class CreateAhoyVisitsAndEvents < ActiveRecord::Migration[8.1]
     end
 
     add_index :ahoy_visits, :visit_token, unique: true
-    add_index :ahoy_visits, [:visitor_token, :started_at]
+    add_index :ahoy_visits, %i[visitor_token started_at]
 
     create_table :ahoy_events do |t| # rubocop:disable Rails/CreateTableWithTimestamps
       t.references :visit
@@ -21,6 +23,6 @@ class CreateAhoyVisitsAndEvents < ActiveRecord::Migration[8.1]
       t.datetime :time
     end
 
-    add_index :ahoy_events, [:name, :time]
+    add_index :ahoy_events, %i[name time]
   end
 end

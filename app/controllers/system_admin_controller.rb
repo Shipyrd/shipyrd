@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class SystemAdminController < ApplicationController
   before_action :require_system_admin
 

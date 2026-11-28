@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class DropConnections < ActiveRecord::Migration[8.0]
   def up
     drop_table :connections, if_exists: true

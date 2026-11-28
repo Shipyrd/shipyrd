@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require "test_helper"
 require "helpers/basic_auth_helpers"
 
@@ -104,7 +106,7 @@ class UsersMeTest < ActionDispatch::IntegrationTest
   test "does not leak the token" do
     get me_url, headers: json_headers(@user.token)
 
-    refute_includes response.body, @user.token
+    assert_not_includes response.body, @user.token
   end
 
   private

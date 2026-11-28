@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require "test_helper"
 require "helpers/basic_auth_helpers"
 
@@ -29,7 +31,7 @@ class ChannelsControllerTest < ActionDispatch::IntegrationTest
     end
 
     test "should update channel" do
-      patch application_channel_url(@application, @channel), params: {channel: {events: ["event1", "event2"]}}
+      patch application_channel_url(@application, @channel), params: {channel: {events: %w[event1 event2]}}
       assert_redirected_to edit_application_path(@application)
       assert_equal "#{@channel.display_name} connection was successfully updated.", flash[:notice]
     end

@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class AddToButtondownJob < ApplicationJob
   # Repeat signups merge into the existing subscriber instead of failing. The
   # gem sent this for us until 0.3.0 dropped its default, so it is ours to pass

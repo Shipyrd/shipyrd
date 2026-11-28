@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require "test_helper"
 
 class UnsubscribesControllerTest < ActionDispatch::IntegrationTest
@@ -19,7 +21,7 @@ class UnsubscribesControllerTest < ActionDispatch::IntegrationTest
     patch unsubscribe_url(token)
 
     assert_redirected_to unsubscribe_path(token)
-    refute user.reload.weekly_deploy_summary?
+    assert_not user.reload.weekly_deploy_summary?
   end
 
   test "does not log user in" do

@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require "test_helper"
 require "helpers/basic_auth_helpers"
 
@@ -26,7 +28,7 @@ class ApplicationsControllerTest < ActionDispatch::IntegrationTest
       get applications_url, headers: {Authorization: "Bearer #{@user.token}", Accept: "application/json"}
 
       assert_response :ok
-      response_data = JSON.parse(response.body)
+      response_data = response.parsed_body
       assert response_data.is_a?(Array)
       first_item = response_data.first
       assert_equal @application.id, first_item["id"]
@@ -43,7 +45,7 @@ class ApplicationsControllerTest < ActionDispatch::IntegrationTest
 
       assert_response :ok
 
-      first_item = JSON.parse(response.body).first
+      first_item = response.parsed_body.first
       assert_equal @application.slug, first_item["slug"]
       assert_equal @application.display_name, first_item["display_name"]
 
@@ -63,7 +65,7 @@ class ApplicationsControllerTest < ActionDispatch::IntegrationTest
 
       assert_response :ok
 
-      first_item = JSON.parse(response.body).first
+      first_item = response.parsed_body.first
       assert_equal ["production"], first_item["destination_states"].pluck("name")
       assert_equal ["production"], first_item["destinations"]
     end
@@ -77,7 +79,7 @@ class ApplicationsControllerTest < ActionDispatch::IntegrationTest
       get applications_url, headers: {Authorization: "Bearer #{@user.token}", Accept: "application/json"}
 
       assert_response :ok
-      by_id = JSON.parse(response.body).to_h { |application| [application["id"], application] }
+      by_id = response.parsed_body.index_by { |application| application["id"] }
       assert_equal [@application.id, hobby.id].sort, by_id.keys.sort
       assert_equal({"id" => other.id, "name" => "Side project"}, by_id[hobby.id]["organization"])
       assert_equal({"id" => @organization.id, "name" => @organization.name}, by_id[@application.id]["organization"])
@@ -89,7 +91,7 @@ class ApplicationsControllerTest < ActionDispatch::IntegrationTest
       get applications_url, headers: {Authorization: "Bearer #{@user.token}", Accept: "application/json"}
 
       assert_response :ok
-      assert_equal [@application.id], JSON.parse(response.body).pluck("id")
+      assert_equal [@application.id], response.parsed_body.pluck("id")
     end
 
     test "reports several destinations, each with its own latest deploy" do
@@ -104,13 +106,13 @@ class ApplicationsControllerTest < ActionDispatch::IntegrationTest
 
       assert_response :ok
 
-      states = JSON.parse(response.body).first["destination_states"]
-      assert_equal ["production", "staging"], states.pluck("name")
+      states = response.parsed_body.first["destination_states"]
+      assert_equal %w[production staging], states.pluck("name")
 
-      by_name = states.to_h { |d| [d["name"], d] }
+      by_name = states.index_by { |d| d["name"] }
       assert_equal "prod111", by_name.dig("production", "latest_deploy", "version")
       assert_equal "stag222", by_name.dig("staging", "latest_deploy", "version")
-      refute by_name["production"]["locked"]
+      assert_not by_name["production"]["locked"]
       assert by_name["staging"]["locked"]
       assert_equal @user.display_name, by_name["staging"]["locked_by"]
     end

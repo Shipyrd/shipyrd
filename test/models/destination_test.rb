@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require "test_helper"
 
 class DestinationTest < ActiveSupport::TestCase
@@ -37,9 +39,9 @@ class DestinationTest < ActiveSupport::TestCase
 
     destination.unlock!(user)
 
-    refute destination.locked?
-    refute destination.locker
-    refute destination.locked_at
+    assert_not destination.locked?
+    assert_not destination.locker
+    assert_not destination.locked_at
   end
 
   describe "locked_by" do
@@ -96,7 +98,7 @@ class DestinationTest < ActiveSupport::TestCase
         repository_url: "https://github.com/shipyrd/shipyrd"
       )
 
-      refute Destination.last.on_deck_url
+      assert_not Destination.last.on_deck_url
     end
 
     it "is nil if last deploy was uncommitted" do
@@ -111,7 +113,7 @@ class DestinationTest < ActiveSupport::TestCase
         repository_url: "https://github.com/shipyrd/shipyrd"
       )
 
-      refute Destination.last.on_deck_url
+      assert_not Destination.last.on_deck_url
     end
 
     it "returns a compare URL" do
@@ -131,7 +133,7 @@ class DestinationTest < ActiveSupport::TestCase
       assert_equal "https://github.com/shipyrd/shipyrd/compare/123...main", destination.on_deck_url
 
       destination.update(branch: nil)
-      refute destination.on_deck_url
+      assert_not destination.on_deck_url
     end
   end
 
@@ -139,7 +141,7 @@ class DestinationTest < ActiveSupport::TestCase
     it "returns false when auto_lock_outside_business_hours is disabled" do
       destination = create(:destination, application: @application, auto_lock_outside_business_hours: false)
 
-      refute destination.outside_business_hours?
+      assert_not destination.outside_business_hours?
     end
 
     it "returns false when within business hours" do
@@ -151,7 +153,7 @@ class DestinationTest < ActiveSupport::TestCase
       destination = create(:destination, application: @application, auto_lock_outside_business_hours: true)
 
       travel_to Time.find_zone("Central Time (US & Canada)").local(2026, 3, 12, 12, 0, 0) do
-        refute destination.outside_business_hours?
+        assert_not destination.outside_business_hours?
       end
     end
 
@@ -171,14 +173,14 @@ class DestinationTest < ActiveSupport::TestCase
     it "returns false when no time zone is configured" do
       destination = create(:destination, application: @application, auto_lock_outside_business_hours: true)
 
-      refute destination.outside_business_hours?
+      assert_not destination.outside_business_hours?
     end
   end
 
   it "new_servers_available?" do
     destination = create(:destination, application: @application)
 
-    refute destination.new_servers_available?
+    assert_not destination.new_servers_available?
 
     server = destination.servers.create!(host: "123.456.789.0")
 
@@ -186,7 +188,7 @@ class DestinationTest < ActiveSupport::TestCase
 
     server.update!(last_connected_at: Time.current)
 
-    refute destination.new_servers_available?
+    assert_not destination.new_servers_available?
   end
 
   describe "lock!" do

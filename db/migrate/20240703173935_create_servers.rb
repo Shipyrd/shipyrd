@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class CreateServers < ActiveRecord::Migration[7.1]
   def change
     create_table :servers do |t|
@@ -5,7 +7,7 @@ class CreateServers < ActiveRecord::Migration[7.1]
       t.string :ip
 
       t.timestamps
-      t.index [:destination_id, :ip], unique: true
+      t.index %i[destination_id ip], unique: true
     end
   end
 end

@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class CreateEmailAddresses < ActiveRecord::Migration[8.1]
   def change
     create_table :email_addresses do |t|
@@ -8,7 +10,7 @@ class CreateEmailAddresses < ActiveRecord::Migration[8.1]
       t.index :email
     end
 
-    User.all.find_each do |user|
+    User.find_each do |user|
       user.send(:store_email_address)
     end
   end

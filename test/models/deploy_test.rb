@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require "test_helper"
 
 class DeployTest < ActiveSupport::TestCase
@@ -31,7 +33,7 @@ class DeployTest < ActiveSupport::TestCase
       deploy = build(:deploy)
       deploy.stubs(:user).returns(nil)
 
-      refute deploy.performer_avatar
+      assert_not deploy.performer_avatar
     end
 
     it "with a user" do
@@ -184,7 +186,7 @@ class DeployTest < ActiveSupport::TestCase
 
       deploy = build(:deploy, application: application, destination: "production", performer: "jim")
 
-      refute deploy.valid?
+      assert_not deploy.valid?
       assert_includes deploy.errors[:lock], "Destination is currently locked by #{destination.locked_by}"
     end
 
@@ -213,7 +215,7 @@ class DeployTest < ActiveSupport::TestCase
       travel_to Time.find_zone("Central Time (US & Canada)").local(2026, 3, 12, 20, 0, 0) do
         deploy = build(:deploy, application: application, destination: "production")
 
-        refute deploy.valid?
+        assert_not deploy.valid?
         assert_includes deploy.errors[:lock], "Destination is locked outside of business hours"
       end
     end

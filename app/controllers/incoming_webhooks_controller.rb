@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class IncomingWebhooksController < ApplicationController
   before_action :set_application
   before_action :validate_provider, only: %i[new]
@@ -40,7 +42,7 @@ class IncomingWebhooksController < ApplicationController
   end
 
   def set_application
-    @application = current_organization.applications.find(params[:application_id])
+    @application = current_organization.applications.find(params.expect(:application_id))
   end
 
   def set_incoming_webhook
@@ -48,6 +50,6 @@ class IncomingWebhooksController < ApplicationController
   end
 
   def incoming_webhook_params
-    params.expect(incoming_webhook: [:provider, :token])
+    params.expect(incoming_webhook: %i[provider token])
   end
 end

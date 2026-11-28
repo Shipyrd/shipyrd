@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 json.user do
   json.extract! @user, :id, :name, :email
   json.display_name @user.display_name

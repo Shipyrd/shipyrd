@@ -1,31 +1,35 @@
-class Incoming::HoneybadgerController < ApplicationController
-  protect_from_forgery with: :null_session
-  skip_before_action :authenticate
+# frozen_string_literal: true
 
-  before_action :validate_event
+module Incoming
+  class HoneybadgerController < ApplicationController
+    protect_from_forgery with: :null_session
+    skip_before_action :authenticate
 
-  def create
-    application = IncomingWebhook.find_by!(
-      provider: :honeybadger,
-      token: params[:token]
-    ).application
+    before_action :validate_event
 
-    application.deploys.create!(
-      destination: params[:deploy][:environment],
-      recorded_at: params[:deploy][:created_at],
-      version: params[:deploy][:revision],
-      performer: params[:deploy][:local_username],
-      command: "deploy",
-      status: "post-deploy",
-      service_version: "#{application.service}@#{params[:deploy][:revision].first(7)}"
-    )
+    def create
+      application = IncomingWebhook.find_by!(
+        provider: :honeybadger,
+        token: params.expect(:token)
+      ).application
 
-    head :created
-  end
+      application.deploys.create!(
+        destination: params[:deploy][:environment],
+        recorded_at: params[:deploy][:created_at],
+        version: params[:deploy][:revision],
+        performer: params[:deploy][:local_username],
+        command: "deploy",
+        status: "post-deploy",
+        service_version: "#{application.service}@#{params[:deploy][:revision].first(7)}"
+      )
 
-  private
+      head :created
+    end
 
-  def validate_event
-    head :ok if params[:event] != "deployed"
+    private
+
+    def validate_event
+      head :ok if params[:event] != "deployed"
+    end
   end
 end

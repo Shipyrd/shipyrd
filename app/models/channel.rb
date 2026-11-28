@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class Channel < ApplicationRecord
   belongs_to :application
   belongs_to :owner, polymorphic: true, dependent: :destroy
@@ -12,7 +14,7 @@ class Channel < ApplicationRecord
   serialize :events, coder: JSON
   normalizes :events, with: ->(events) { events.compact_blank }
 
-  EVENTS = %w[deploy lock unlock]
+  EVENTS = %w[deploy lock unlock].freeze
 
   def self.available_notification_channels
     channels = []

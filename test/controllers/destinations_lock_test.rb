@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require "test_helper"
 require "helpers/basic_auth_helpers"
 
@@ -93,7 +95,7 @@ class DestinationsLockTest < ActionDispatch::IntegrationTest
     assert_response :not_found
     body = response.parsed_body
     assert_equal "Not found", body["error"]
-    assert_equal ["production", "staging"], body["destinations"]
+    assert_equal %w[production staging], body["destinations"]
   end
 
   test "a dotted destination name works when the dot is sent as %2E" do

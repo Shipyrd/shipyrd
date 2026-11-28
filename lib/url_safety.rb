@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require "ipaddr"
 require "resolv"
 require "uri"
@@ -16,6 +18,7 @@ module UrlSafety
     addresses.each do |address|
       ip = IPAddr.new(address)
       next unless blocked?(ip)
+
       raise BlockedHostError, "blocked address: #{address}"
     end
 

@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class AddRedemptionTrackingToInviteLinks < ActiveRecord::Migration[8.1]
   def change
     add_column :invite_links, :redeemed_at, :datetime

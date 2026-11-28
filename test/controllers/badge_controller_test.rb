@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require "test_helper"
 
 class BadgeControllerTest < ActionDispatch::IntegrationTest
@@ -22,7 +24,7 @@ class BadgeControllerTest < ActionDispatch::IntegrationTest
     get badge_deploy_url, as: :json
 
     assert_response :success
-    data = JSON.parse(response.body)
+    data = response.parsed_body
     assert_equal "🚀 production", data["label"]
     assert_equal "red", data["color"]
     assert_equal "never", data["message"]
@@ -36,7 +38,7 @@ class BadgeControllerTest < ActionDispatch::IntegrationTest
     get badge_deploy_url, as: :json
 
     assert_response :success
-    data = JSON.parse(response.body)
+    data = response.parsed_body
     assert_equal "🚀 production", data["label"]
     assert_equal "about 1 hour ago", data["message"]
   end
@@ -45,7 +47,7 @@ class BadgeControllerTest < ActionDispatch::IntegrationTest
     get badge_lock_url, as: :json
 
     assert_response :success
-    data = JSON.parse(response.body)
+    data = response.parsed_body
     assert_equal "🔓 production", data["label"]
     assert_equal "green", data["color"]
     assert_equal "unlocked", data["message"]
@@ -56,7 +58,7 @@ class BadgeControllerTest < ActionDispatch::IntegrationTest
     get badge_lock_url, as: :json
 
     assert_response :success
-    data = JSON.parse(response.body)
+    data = response.parsed_body
     assert_equal "🔒 production", data["label"]
     assert_equal "yellow", data["color"]
     assert_equal user.display_name, data["message"]

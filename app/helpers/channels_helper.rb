@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 module ChannelsHelper
   def connect_channel_url(provider, application_id:)
     if provider == :webhook

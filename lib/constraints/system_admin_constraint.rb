@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 module Constraints
   class SystemAdminConstraint
     def matches?(request)

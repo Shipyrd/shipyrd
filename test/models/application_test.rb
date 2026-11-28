@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require "test_helper"
 
 class ApplicationTest < ActiveSupport::TestCase
@@ -34,7 +36,7 @@ class ApplicationTest < ActiveSupport::TestCase
     it "rejects invalid slug formats" do
       application = build(:application, slug: "Not Valid!")
 
-      refute application.valid?
+      assert_not application.valid?
       assert_includes application.errors[:slug].first, "lowercase"
     end
 
@@ -51,7 +53,7 @@ class ApplicationTest < ActiveSupport::TestCase
       create(:application, organization: organization, slug: "shared")
       duplicate = build(:application, organization: organization, slug: "shared")
 
-      refute duplicate.valid?
+      assert_not duplicate.valid?
       assert_includes duplicate.errors[:slug], "has already been taken"
     end
 
@@ -82,7 +84,7 @@ class ApplicationTest < ActiveSupport::TestCase
       create(:deploy, service_version: service_version, destination: :production, application: application)
       create(:deploy, service_version: service_version, destination: :staging, application: application)
 
-      assert_equal ["production", "staging"], application.reload.destination_names
+      assert_equal %w[production staging], application.reload.destination_names
     end
 
     it "adds in a default destination name" do

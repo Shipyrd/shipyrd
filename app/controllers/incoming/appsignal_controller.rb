@@ -1,33 +1,37 @@
-class Incoming::AppsignalController < ApplicationController
-  protect_from_forgery with: :null_session
-  skip_before_action :authenticate
+# frozen_string_literal: true
 
-  before_action :validate_event
+module Incoming
+  class AppsignalController < ApplicationController
+    protect_from_forgery with: :null_session
+    skip_before_action :authenticate
 
-  def create
-    application = IncomingWebhook.find_by!(
-      provider: :appsignal,
-      token: params[:token]
-    ).application
+    before_action :validate_event
 
-    revision = params[:marker][:revision]
+    def create
+      application = IncomingWebhook.find_by!(
+        provider: :appsignal,
+        token: params.expect(:token)
+      ).application
 
-    application.deploys.create!(
-      destination: params[:marker][:environment],
-      recorded_at: params[:marker][:time],
-      version: revision,
-      performer: params[:marker][:user],
-      command: "deploy",
-      status: "post-deploy",
-      service_version: "#{application.service}@#{revision.first(7)}"
-    )
+      revision = params[:marker][:revision]
 
-    head :created
-  end
+      application.deploys.create!(
+        destination: params[:marker][:environment],
+        recorded_at: params[:marker][:time],
+        version: revision,
+        performer: params[:marker][:user],
+        command: "deploy",
+        status: "post-deploy",
+        service_version: "#{application.service}@#{revision.first(7)}"
+      )
 
-  private
+      head :created
+    end
 
-  def validate_event
-    head :ok if params[:marker].blank?
+    private
+
+    def validate_event
+      head :ok if params[:marker].blank?
+    end
   end
 end

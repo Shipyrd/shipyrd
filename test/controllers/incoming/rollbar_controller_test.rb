@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require "test_helper"
 
 class RollbarControllerTest < ActionDispatch::IntegrationTest
@@ -33,9 +35,9 @@ class RollbarControllerTest < ActionDispatch::IntegrationTest
         deploy: {
           comment: "deploying webs",
           user_id: 1,
-          finish_time: 1382656039,
-          start_time: 1382656038,
-          id: 187585,
+          finish_time: 1_382_656_039,
+          start_time: 1_382_656_038,
+          id: 187_585,
           environment: "production",
           project_id: 90,
           local_username: "nick",
@@ -70,8 +72,8 @@ class RollbarControllerTest < ActionDispatch::IntegrationTest
         deploy: {
           comment: "deploying webs",
           user_id: 1,
-          start_time: 1382656038,
-          id: 187585,
+          start_time: 1_382_656_038,
+          id: 187_585,
           environment: "production",
           project_id: 90,
           local_username: "nick",
@@ -106,9 +108,9 @@ class RollbarControllerTest < ActionDispatch::IntegrationTest
         deploy: {
           comment: "deploying webs",
           user_id: 1,
-          finish_time: 1382656039,
-          start_time: 1382656038,
-          id: 187585,
+          finish_time: 1_382_656_039,
+          start_time: 1_382_656_038,
+          id: 187_585,
           environment: "production",
           project_id: 90,
           local_username: "nick",
