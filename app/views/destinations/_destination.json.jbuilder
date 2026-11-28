@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 json.extract! destination, :name, :application_name, :branch, :locked_at, :locked_by, :on_deck_url
 json.display_name destination.display_name
 json.locked destination.locked?

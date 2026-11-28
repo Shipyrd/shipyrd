@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 class Slack
   class StatusBlocks
     include Rails.application.routes.url_helpers

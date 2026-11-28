@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 class CreateRunners < ActiveRecord::Migration[7.1]
   def change
     create_table :runners do |t|

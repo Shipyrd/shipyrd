@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 class Channel < ApplicationRecord
   belongs_to :application
   belongs_to :owner, polymorphic: true, dependent: :destroy

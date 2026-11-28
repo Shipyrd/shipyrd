@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 module Incoming
   class RollbarController < ApplicationController
     protect_from_forgery with: :null_session

@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 class ChannelsController < ApplicationController
   before_action :set_application
   before_action :set_channel

@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 class CleanupOldDeploysJob < ApplicationJob
   RETENTION_DAYS = 90
   MINIMUM_KEPT = 10

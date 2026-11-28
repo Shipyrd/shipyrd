@@ -43,9 +43,11 @@ pipe**: `bin/ci | tail` reports 0 whatever happened. Redirect instead.
 
 ### What GitHub Actions runs
 
-`.github/workflows/test.yml` is a single job that runs `bin/ci`, so the workflow
-cannot drift from the local suite — there is no second list of steps to keep in
-sync.
+`.github/workflows/test.yml` runs one job with a named step per check, mirroring
+`config/ci.rb`. The two are kept in step by hand: a check added to `config/ci.rb`
+belongs in the workflow too. Each check carries `if: ${{ !cancelled() }}`, so a run
+reports every failure rather than stopping at the first, which is how
+`ActiveSupport::ContinuousIntegration` behaves locally.
 
 Two steps behave differently on a runner:
 
@@ -65,6 +67,20 @@ behaviour, so always run the tests after `-A`.
 
 `.rubocop_todo.yml` holds pre-existing offences that have not been fixed yet —
 remove entries as the code is cleaned up, rather than adding to it.
+
+`Style/FrozenStringLiteralComment` is off. On Ruby 4 the magic comment is not
+required: without it literals are still mutable and nothing warns unless you
+mutate one under `-W:deprecated`. Constants that hold a string literal therefore
+need an explicit `.freeze`, which `Style/MutableConstant` enforces.
+
+## Comments
+
+Add a comment only when it is absolutely necessary. Prefer making the code
+self-explanatory, and let the tests be the reference for how something behaves —
+a test states the intent and fails when the intent is broken, which no comment
+does. Comments and code both have to be changed when behaviour changes, so a
+comment that restates the code is a second thing to maintain and a second thing
+to get out of date.
 
 ## Architecture
 

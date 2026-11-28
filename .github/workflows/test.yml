@@ -44,13 +44,33 @@ jobs:
       - name: Install mysql client
         run: sudo apt-get update && sudo apt-get install -y mysql-client
 
-      # One step on purpose. The suite is defined in config/ci.rb, so this
-      # workflow cannot drift from what `bin/ci` runs on a laptop — which is the
-      # run that matters, because it gets there first.
-      #
-      # Two steps behave differently here: `gh signoff` skips itself (the runner
-      # has no such gh extension, and a workflow already reports its own
-      # conclusion), and undercover reports nothing, because with no --compare ref
-      # it diffs the working tree and a fresh checkout is clean.
-      - name: bin/ci
-        run: bin/ci
+      - name: Setup database
+        run: bin/rails db:prepare
+
+      - name: "Style: Ruby"
+        if: ${{ !cancelled() }}
+        run: bin/rubocop
+
+      - name: "Architecture: ArchSpec"
+        if: ${{ !cancelled() }}
+        run: bin/archspec check
+
+      - name: "Security: Importmap vulnerability audit"
+        if: ${{ !cancelled() }}
+        run: bin/importmap audit
+
+      - name: "Security: Brakeman code analysis"
+        if: ${{ !cancelled() }}
+        run: bin/brakeman --quiet --no-pager --exit-on-warn --exit-on-error
+
+      - name: "Tests: Rails"
+        if: ${{ !cancelled() }}
+        run: bin/rails test
+
+      - name: "Tests: System"
+        if: ${{ !cancelled() }}
+        run: bin/rails test:system
+
+      - name: "Coverage: Untested changes"
+        if: ${{ !cancelled() }}
+        run: bin/undercover --simplecov coverage/coverage.json

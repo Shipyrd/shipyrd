@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 json.schemaVersion 1
 json.label "🚀 #{@destination.name}"
 json.color @destination.name == "production" ? "red" : nil

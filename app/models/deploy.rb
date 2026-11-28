@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 class Deploy < ApplicationRecord
   before_validation :set_service_name
   before_create :find_or_create_destination
@@ -68,12 +66,6 @@ class Deploy < ApplicationRecord
     user&.avatar_url
   end
 
-  # `||=` on purpose, and Rails/FindByOrAssignmentMemoization is disabled for it:
-  # a nil result here must NOT be cached. The create lifecycle looks this up twice —
-  # `destination_deploy_block_state` validates before `find_or_create_destination`
-  # has run, so the first lookup legitimately misses for a destination Kamal has not
-  # reported before. Caching that nil would make `dispatch_notifications` skip the
-  # very first post-deploy event for every new destination.
   def target_destination
     @target_destination ||= application.destinations.find_by(name: destination) # rubocop:disable Rails/FindByOrAssignmentMemoization
   end

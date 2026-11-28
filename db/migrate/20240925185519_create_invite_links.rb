@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 class CreateInviteLinks < ActiveRecord::Migration[7.2]
   def change
     create_table :invite_links do |t|

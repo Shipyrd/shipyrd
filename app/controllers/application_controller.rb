@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 class ApplicationController < ActionController::Base
   rate_limit to: 60, within: 1.minute, by: -> { rate_limit_key }
 

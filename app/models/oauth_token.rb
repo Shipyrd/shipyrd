@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 class OauthToken < ApplicationRecord
   encrypts :token
   encrypts :refresh_token

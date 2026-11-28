@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 class DeploysController < ApplicationController
   before_action :ensure_json_format
 

@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 json.application do
   json.extract! @application, :id, :name, :slug
   json.display_name @application.display_name

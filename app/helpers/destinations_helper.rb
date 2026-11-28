@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 module DestinationsHelper
   def destination_tag(destination)
     # Adjust v-alignment on destination show/edit

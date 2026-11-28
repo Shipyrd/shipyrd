@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 module ApplicationsHelper
   def application_status_color(status)
     case status

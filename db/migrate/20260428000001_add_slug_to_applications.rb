@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 class AddSlugToApplications < ActiveRecord::Migration[8.1]
   def up
     add_column :applications, :slug, :string

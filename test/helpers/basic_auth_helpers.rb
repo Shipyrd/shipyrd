@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 def auth_headers(token)
   {
     Authorization: "Bearer #{token}"

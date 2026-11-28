@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 organization = Organization.find_or_create_by!(name: "Initech")
 
 @ai_commit_messages = [

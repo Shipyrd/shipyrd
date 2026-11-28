@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 class Slack
   attr_accessor :token
 

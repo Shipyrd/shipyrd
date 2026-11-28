@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 class CreateIncomingWebhooks < ActiveRecord::Migration[8.1]
   def change
     create_table :incoming_webhooks do |t|

@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 class WeeklyDeploySummaryJob < ApplicationJob
   def perform
     return unless ENV["COMMUNITY_EDITION"] == "0"

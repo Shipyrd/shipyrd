@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 class Organization < ApplicationRecord
   has_secure_token
 

@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 class UnsubscribesController < ApplicationController
   skip_before_action :authenticate
   skip_before_action :check_email_verification

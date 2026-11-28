@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 class DeploySummaryMailerPreview < ActionMailer::Preview
   def weekly_summary
     user = User.first || User.new(name: "Jane Doe", email: "jane@example.com")

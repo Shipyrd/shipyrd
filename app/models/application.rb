@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 class Application < ApplicationRecord
   has_secure_token length: 64
   has_secure_token :badge_key

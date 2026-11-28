@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 class OrganizationsController < ApplicationController
   before_action :set_organization, only: %i[edit update disconnect_slack]
   before_action :require_admin, only: %i[edit update disconnect_slack]

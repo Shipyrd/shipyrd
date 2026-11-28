@@ -6,7 +6,6 @@ plugins:
 
 AllCops:
   NewCops: enable
-  # Offences only, so a clean run prints nothing.
   SuggestExtensions: false
   Exclude:
     - "bin/**/*"
@@ -17,15 +16,11 @@ AllCops:
     - "storage/**/*"
     - "log/**/*"
 
-# --- House style -------------------------------------------------------------
-# Matches the other Shipyrd repos, so code reads the same across them.
-
 Style/StringLiterals:
   EnforcedStyle: double_quotes
 Style/StringLiteralsInInterpolation:
   EnforcedStyle: double_quotes
 
-# `{key: value}`, not `{ key: value }`.
 Layout/SpaceInsideHashLiteralBraces:
   EnforcedStyle: no_space
 
@@ -34,27 +29,21 @@ Layout/ArgumentAlignment:
 Layout/MultilineMethodCallIndentation:
   EnforcedStyle: indented
 
-# --- Disabled ----------------------------------------------------------------
-
-# Length and complexity are reviewed by people, not counted.
 Layout/LineLength:
   Enabled: false
 Metrics:
   Enabled: false
-
-# Top-of-class documentation comments are not the convention here; the comments
-# that matter explain why, and live where the surprise is.
 Style/Documentation:
   Enabled: false
+Style/FrozenStringLiteralComment:
+  Enabled: false
+Rails/I18nLocaleTexts:
+  Enabled: false
 
-# archspec requires this exact filename.
 Naming/FileName:
   Exclude:
     - "Archspec.rb"
 
-# Committed migrations are history. Rewriting one does not change a database that
-# has already run it, so these cops only ever fire on the past — they stay on for
-# new migrations in review, not here.
 Rails/BulkChangeTable:
   Exclude: &migrations
     - "db/migrate/**/*.rb"
@@ -66,8 +55,3 @@ Rails/ThreeStateBooleanColumn:
   Exclude: *migrations
 Rails/ReversibleMigration:
   Exclude: *migrations
-
-# Shipyrd ships in English only; there is no locale file to move these into, so
-# the cop would be asking for indirection with nothing on the other end.
-Rails/I18nLocaleTexts:
-  Enabled: false

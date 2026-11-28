@@ -1,11 +1,9 @@
-# frozen_string_literal: true
-
 class AddToButtondownJob < ApplicationJob
   # Repeat signups merge into the existing subscriber instead of failing. The
   # gem sent this for us until 0.3.0 dropped its default, so it is ours to pass
   # now -- without it a second signup on the same address raises
   # Buttondown::EmailAlreadyExistsError.
-  COLLISION_BEHAVIOR = "add"
+  COLLISION_BEHAVIOR = "add".freeze
 
   # ip_address defaults to nil so jobs enqueued outside a request -- the console,
   # a backfill -- still run, and so jobs already queued before this argument

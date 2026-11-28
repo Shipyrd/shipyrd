@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 Rails.application.routes.draw do
   get "up", to: lambda { |_env|
     ActiveRecord::Migrator.current_version

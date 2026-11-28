@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 module Ahoy
   class Event < ApplicationRecord
     self.table_name = "ahoy_events"

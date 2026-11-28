@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 class IncomingWebhook < ApplicationRecord
   has_secure_token length: 64
   encrypts :token, deterministic: true

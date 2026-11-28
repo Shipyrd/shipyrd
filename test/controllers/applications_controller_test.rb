@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 require "test_helper"
 require "helpers/basic_auth_helpers"
 
@@ -169,9 +167,6 @@ class ApplicationsControllerTest < ActionDispatch::IntegrationTest
     end
 
     test "updating an application accepts nested destination attributes" do
-      # Guards the shape of the strong-parameters filter: destinations_attributes
-      # arrives as an index-keyed hash, which a single-bracket expect filter
-      # silently empties rather than rejecting.
       assert_difference("@application.destinations.count") do
         patch application_url(@application), params: {
           application: {

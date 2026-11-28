@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 ignore([%r{^bin/*}, %r{^config/*}, %r{^db/*}, %r{^lib/*}, %r{^log/*}, %r{^public/*}, %r{^tmp/*}])
 
 guard :minitest, all_on_start: false do

@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 class IncomingWebhooksController < ApplicationController
   before_action :set_application
   before_action :validate_provider, only: %i[new]

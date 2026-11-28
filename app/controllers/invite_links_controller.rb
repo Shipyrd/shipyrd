@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 class InviteLinksController < ApplicationController
   before_action :require_admin
 
