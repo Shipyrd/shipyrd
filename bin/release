@@ -15,4 +15,4 @@ git push
 git tag v$VERSION
 git push --tags
 
-echo "Create a new release on GitHub with this tag: https://github.com/Shipyrd/shipyrd/releases/new"
+gh release create "v$VERSION" --title "v$VERSION" --generate-notes --verify-tag

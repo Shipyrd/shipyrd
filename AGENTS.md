@@ -20,6 +20,7 @@ bin/archspec check      # architecture rules
 bin/brakeman            # security scan
 bin/bundler-audit check # gem advisories; not part of bin/ci, see below
 bundle exec guard       # watch mode (tests + lint)
+bin/release 4.6.2       # bin/ci, bump VERSION, tag, push, create the GitHub release
 ```
 
 **`bin/ci` is the definition of green. Always run it locally first. Never wait on
