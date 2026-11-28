@@ -1,5 +1,5 @@
 class ApplicationController < ActionController::Base
-  rate_limit to: 60, within: 1.minute
+  rate_limit to: 60, within: 1.minute, by: -> { rate_limit_key }
 
   before_action :set_current_request_ip
   before_action :authenticate
@@ -27,7 +27,18 @@ class ApplicationController < ActionController::Base
   def current_organization
     return nil unless current_user
 
-    @current_organization ||= if current_user.organizations.count == 1 || session[:organization_id].nil?
+    @current_organization ||= requested_organization || session_organization
+  end
+
+  def requested_organization
+    return nil if @current_api_user.blank?
+    return nil if params[:organization_id].blank?
+
+    current_user.organizations.find(params[:organization_id])
+  end
+
+  def session_organization
+    if current_user.organizations.count == 1 || session[:organization_id].nil?
       current_user.organizations.first
     else
       current_user.organizations.find_by(id: session[:organization_id])
@@ -61,14 +72,11 @@ class ApplicationController < ActionController::Base
   end
 
   def authenticate
-    if request.headers["Authorization"] && request.headers["Authorization"] =~ /^bearer/i
-      authenticate_with_http_token do |token, _options|
-        case controller_name
-        when "deploys"
-          authenticate_with_application_token(token)
-        else
-          authenticate_with_user_token(token)
-        end
+    if request.authorization.present?
+      case token_holder
+      when Application then @application = token_holder
+      when User then @current_api_user = token_holder
+      else render json: {error: "Invalid token"}, status: :unauthorized
       end
     elsif current_user.blank?
       if request.format.json?
@@ -79,16 +87,26 @@ class ApplicationController < ActionController::Base
     end
   end
 
-  def authenticate_with_application_token(token)
-    @application = Application.find_by!(token: token)
-  rescue ActiveRecord::RecordNotFound
-    render json: {error: "Invalid token"}, status: :unauthorized
+  # Who a request counts against for rate limiting. A valid token counts against
+  # its holder: the hosted MCP server sends every one of its users from the same
+  # address, and keyed by address they would all share one allowance. Anything
+  # else, an invalid token included, counts against the address, so inventing
+  # tokens cannot buy fresh allowances.
+  def rate_limit_key
+    holder = token_holder
+    holder ? "#{holder.model_name.singular}/#{holder.id}" : request.remote_ip
   end
 
-  def authenticate_with_user_token(token)
-    @current_api_user = User.find_by!(token: token)
-  rescue ActiveRecord::RecordNotFound
-    render json: {error: "Invalid token"}, status: :unauthorized
+  # The Application or User the bearer token belongs to, or nil. Deploys take an
+  # application token; everything else a user token. Memoized because the rate
+  # limiter asks before #authenticate does, and one lookup serves both.
+  def token_holder
+    return @token_holder if defined?(@token_holder)
+
+    token = authenticate_with_http_token { |bearer, _options| bearer }
+    holder_class = (controller_name == "deploys") ? Application : User
+
+    @token_holder = token.presence && holder_class.find_by(token: token)
   end
 
   def handle_not_found(exception)
