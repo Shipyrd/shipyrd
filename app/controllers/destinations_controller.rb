@@ -40,15 +40,10 @@ class DestinationsController < ApplicationController
     redirect_to edit_application_path(@application), notice: "Destination was successfully deleted."
   end
 
-  # Someone else's lock is refused, not taken over: it is theirs to release.
-  # Locking a destination you already hold changes nothing and does not notify
-  # again. Destination#lock! checks under a row lock shared with Slack, so no
-  # two callers can both see it free and both lock it.
   def lock
     begin
       @destination.lock!(current_user)
     rescue Destination::AlreadyLocked
-      # Your own lock again is already what you asked for. Anyone else's is not.
       unless @destination.locker == current_user
         message = "#{@destination.display_name} is already locked by #{@destination.locked_by || "someone else"}."
 
@@ -72,15 +67,8 @@ class DestinationsController < ApplicationController
     end
   end
 
-  # Anyone on the team can unlock, whoever holds the lock. A destination that is
-  # not locked is left alone and answers the same, so nothing is notified
-  # twice, even for two unlocks at once.
   def unlock
-    begin
-      @destination.unlock!(current_user)
-    rescue Destination::NotLocked
-      # Not locked is already what was asked for, so it answers the same.
-    end
+    @destination.unlock!(current_user)
 
     respond_to do |format|
       format.html { redirect_to root_path }
@@ -104,18 +92,11 @@ class DestinationsController < ApplicationController
     end
   end
 
-  # A JSON caller names the application by slug, or by id as before, and can
-  # reach any of their organizations' applications. A slug is unique within an
-  # organization, not across them, so one found in several is refused rather
-  # than guessed; organization_id picks one.
   def application_for_api
     identifier = params[:application_id].to_s
     scope = current_user.applications
     scope = scope.where(organization_id: params[:organization_id]) if params[:organization_id].present?
 
-    # An all-digits identifier is an id first, as it always was, so an existing
-    # caller is never redirected to an application whose slug happens to be a
-    # number. Only an all-digits one: find_by(id: "42-missing") would read 42.
     if identifier.match?(/\A\d+\z/) && (application = scope.find_by(id: identifier))
       return application
     end
@@ -123,8 +104,6 @@ class DestinationsController < ApplicationController
     matches = scope.where(slug: identifier).to_a
 
     if matches.many?
-      # Only the organizations that have this slug: the others are no use as an
-      # organization_id here.
       organizations = current_user.organizations.where(id: matches.map(&:organization_id)).order(:name)
 
       render json: {
@@ -143,8 +122,6 @@ class DestinationsController < ApplicationController
       id = (params[:id] == "default") ? nil : params[:id]
       destination = @application.destinations.find_by(name: id)
 
-      # The same {"error": "Not found"} as before, plus the destinations that
-      # do exist.
       unless destination
         render json: {
           error: "Not found",

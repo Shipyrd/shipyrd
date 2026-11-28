@@ -252,22 +252,23 @@ class DestinationTest < ActiveSupport::TestCase
       assert_not @destination.reload.locked?
     end
 
-    it "raises NotLocked for a destination that is not locked, and notifies nothing" do
+    it "is a no-op for a destination that is not locked, and notifies nothing" do
       @destination.expects(:dispatch_notifications).never
 
-      error = assert_raises(Destination::NotLocked) { @destination.unlock!(@ada) }
-      assert_equal "#{@destination.display_name} is not locked", error.message
+      @destination.unlock!(@ada)
+
+      assert_not @destination.reload.locked?
     end
 
     # Two unlocks at once: the second, even from a copy loaded while it was
     # still locked, finds it unlocked under the row lock.
-    it "a second unlock from a stale copy raises NotLocked and notifies nothing" do
+    it "a second unlock from a stale copy is a no-op and notifies nothing" do
       @destination.lock!(@grace)
       stale = Destination.find(@destination.id)
       @destination.unlock!(@ada)
 
       stale.expects(:dispatch_notifications).never
-      assert_raises(Destination::NotLocked) { stale.unlock!(@ada) }
+      stale.unlock!(@ada)
     end
   end
 end

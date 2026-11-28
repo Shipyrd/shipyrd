@@ -29,9 +29,6 @@ class UsersController < ApplicationController
     end
   end
 
-  # As JSON: who the token belongs to, and their organizations, each with whether
-  # it has an active subscription. The API is not gated on billing; the hosted
-  # MCP server is, and decides it from this.
   def edit
     @organizations = @user.organizations.order(:name)
   end
@@ -106,7 +103,6 @@ class UsersController < ApplicationController
     redirect_to root_path unless @user.id == current_user.id
   end
 
-  # /me has no id: it is the current user, which also satisfies require_self.
   def set_user
     @user = params[:id] ? current_organization.users.find(params[:id]) : current_user
   end
