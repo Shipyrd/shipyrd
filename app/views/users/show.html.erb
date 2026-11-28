@@ -1,6 +1,6 @@
 <p class="shipyrd-flash-success"><%= notice %></p>
 
-<%= render @user %>
+<%= render "users/user", user: @user %>
 
 <div>
   <%= link_to "Edit this user", edit_user_path(@user) %> |
