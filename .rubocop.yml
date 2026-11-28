@@ -9,7 +9,10 @@ AllCops:
   SuggestExtensions: false
   Exclude:
     - "bin/**/*"
-    - "db/schema.rb"
+    - "db/**/*schema.rb"
+    - "db/migrate/**/*"
+    - "db/cable_migrate/**/*"
+    - "db/queue_migrate/**/*"
     - "node_modules/**/*"
     - "vendor/**/*"
     - "tmp/**/*"
@@ -43,15 +46,3 @@ Rails/I18nLocaleTexts:
 Naming/FileName:
   Exclude:
     - "Archspec.rb"
-
-Rails/BulkChangeTable:
-  Exclude: &migrations
-    - "db/migrate/**/*.rb"
-    - "db/queue_migrate/**/*.rb"
-    - "db/cable_migrate/**/*.rb"
-Rails/NotNullColumn:
-  Exclude: *migrations
-Rails/ThreeStateBooleanColumn:
-  Exclude: *migrations
-Rails/ReversibleMigration:
-  Exclude: *migrations

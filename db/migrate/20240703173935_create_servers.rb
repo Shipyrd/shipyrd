@@ -5,7 +5,7 @@ class CreateServers < ActiveRecord::Migration[7.1]
       t.string :ip
 
       t.timestamps
-      t.index %i[destination_id ip], unique: true
+      t.index [:destination_id, :ip], unique: true
     end
   end
 end

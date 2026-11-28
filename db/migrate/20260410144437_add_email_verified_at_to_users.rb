@@ -4,7 +4,7 @@ class AddEmailVerifiedAtToUsers < ActiveRecord::Migration[8.1]
 
     reversible do |dir|
       dir.up do
-        execute <<~SQL.squish
+        execute <<~SQL
           UPDATE users
           SET email_verified_at = users.created_at
           WHERE users.id IN (

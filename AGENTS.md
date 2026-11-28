@@ -69,6 +69,12 @@ behaviour, so always run the tests after `-A`.
 `.rubocop_todo.yml` holds pre-existing offences that have not been fixed yet —
 remove entries as the code is cleaned up, rather than adding to it.
 
+The migration directories are not linted, and neither are the generated schema
+files. A committed migration is history, and rewriting one does not change a
+database that has already run it; the schema files are regenerated on the next
+migration, so any change to them comes straight back as diff noise.
+`db/seeds.development.rb` is hand-written and is still linted.
+
 `Style/FrozenStringLiteralComment` is off. On Ruby 4 the magic comment is not
 required: without it literals are still mutable and nothing warns unless you
 mutate one under `-W:deprecated`. Constants that hold a string literal therefore

@@ -8,7 +8,7 @@ class CreateEmailAddresses < ActiveRecord::Migration[8.1]
       t.index :email
     end
 
-    User.find_each do |user|
+    User.all.find_each do |user|
       user.send(:store_email_address)
     end
   end
