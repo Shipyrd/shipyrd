@@ -45,9 +45,9 @@ pipe**: `bin/ci | tail` reports 0 whatever happened. Redirect instead.
 
 `.github/workflows/test.yml` runs one job with a named step per check, mirroring
 `config/ci.rb`. The two are kept in step by hand: a check added to `config/ci.rb`
-belongs in the workflow too. Each check carries `if: ${{ !cancelled() }}`, so a run
-reports every failure rather than stopping at the first, which is how
-`ActiveSupport::ContinuousIntegration` behaves locally.
+belongs in the workflow too. Checks stop at the first failure, so a lint failure
+does not go on to spend a couple of minutes running the tests. `bin/ci` is the run
+that reports every failure at once, and it is the one to use.
 
 Two steps behave differently on a runner:
 

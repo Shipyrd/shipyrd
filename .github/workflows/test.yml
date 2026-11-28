@@ -45,33 +45,25 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y mysql-client
 
       - name: Setup database
-        id: setup
         run: bin/rails db:prepare
 
       - name: "Style: Ruby"
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: bin/rubocop
 
       - name: "Architecture: ArchSpec"
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: bin/archspec check
 
       - name: "Security: Importmap vulnerability audit"
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: bin/importmap audit
 
       - name: "Security: Brakeman code analysis"
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: bin/brakeman --quiet --no-pager --exit-on-warn --exit-on-error
 
       - name: "Tests: Rails"
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: bin/rails test
 
       - name: "Tests: System"
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: bin/rails test:system
 
       - name: "Coverage: Untested changes"
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: bin/undercover --simplecov coverage/coverage.json
