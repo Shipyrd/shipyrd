@@ -93,8 +93,13 @@ class ApplicationController < ActionController::Base
     TOKEN_SCHEME.match?(request.authorization.to_s)
   end
 
+  # Hand the token to Rails' own parser rather than re-extracting it here: it
+  # strips surrounding quotes and handles `token="abc", nonce="def"`. Its regex
+  # is case-sensitive while RFC 7235 is not, so normalize the scheme first.
   def bearer_token
-    request.authorization.to_s.sub(TOKEN_SCHEME, "").strip.delete_prefix('"').delete_suffix('"')
+    request.set_header("HTTP_AUTHORIZATION", request.authorization.to_s.sub(TOKEN_SCHEME, "Bearer "))
+
+    authenticate_with_http_token { |token, _options| token }
   end
 
   def authenticate_with_application_token(token)
