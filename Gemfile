@@ -1,4 +1,7 @@
-source "https://rubygems.org"
+# cooldown: ignore gem versions published less than a week ago, so a yanked or
+# compromised release has time to surface before we resolve onto it. Versions
+# already in Gemfile.lock are exempt. Pass `--cooldown 0` to bypass.
+source "https://rubygems.org", cooldown: 7
 
 ruby file: ".ruby-version"
 
@@ -26,10 +29,11 @@ gem "oauth2"
 gem "scout_apm"
 gem "ahoy_matey"
 gem "blazer"
-gem "brevo-rails"
+gem "postmark-rails"
 gem "mjml-rails"
 gem "mrml"
 gem "stripe"
+gem "buttondown", "~> 0.3.0"
 
 # Jobs/Cable
 gem "mission_control-jobs"
