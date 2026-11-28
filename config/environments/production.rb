@@ -81,6 +81,7 @@ Rails.application.configure do
   ]
   config.hosts += [ENV["SHIPYRD_HOOKS_HOST"]] if ENV["SHIPYRD_HOOKS_HOST"]
   config.hosts += [ENV["SHIPYRD_BADGE_HOST"]] if ENV["SHIPYRD_BADGE_HOST"]
+  config.hosts += [ENV["SHIPYRD_API_HOST"]] if ENV["SHIPYRD_API_HOST"]
   #
   # Skip DNS rebinding protection for the default health check endpoint.
   config.host_authorization = {exclude: ->(request) { request.path == "/up" }}
