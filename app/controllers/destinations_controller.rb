@@ -142,7 +142,9 @@ class DestinationsController < ApplicationController
   end
 
   def render_ambiguous_application(matches)
-    organizations = Organization.where(id: matches.map(&:organization_id)).order(:name)
+    # Only the organizations that have this slug: the others are no use as an
+    # organization_id here.
+    organizations = current_user.organizations.where(id: matches.map(&:organization_id)).order(:name)
 
     render json: {
       error: "More than one of your organizations has an application with the slug #{params[:application_id].inspect}. Pass organization_id.",

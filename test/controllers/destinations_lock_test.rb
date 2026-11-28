@@ -177,6 +177,9 @@ class DestinationsLockTest < ActionDispatch::IntegrationTest
     other.memberships.create(user: @ada)
     twin = create(:application, organization: other, name: "Shipyrd Web")
     twin_production = twin.destinations.create!(name: "production")
+    # Ada's third organization has no application by that slug, so it is no use
+    # as an organization_id and is not listed.
+    create(:organization, name: "Unrelated").memberships.create(user: @ada)
 
     lock "shipyrd-web", "production", as: @ada
 
