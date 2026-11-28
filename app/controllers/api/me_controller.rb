@@ -12,10 +12,6 @@ class Api::MeController < Api::BaseController
     return if community_edition?
     return if current_user.organizations.any?(&:active_subscription?)
 
-    # Not billing_setup_url: #setup redirects organizations on trial back to the dashboard.
-    render json: {
-      error: "An active Shipyrd subscription is required.",
-      billing_url: billing_checkout_url
-    }, status: :payment_required
+    render_subscription_required
   end
 end
