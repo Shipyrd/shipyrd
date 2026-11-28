@@ -1,7 +1,9 @@
 require "test_helper"
 require "helpers/basic_auth_helpers"
 
-class Api::MeControllerTest < ActionDispatch::IntegrationTest
+# GET /me as JSON: who a token belongs to. The hosted MCP server calls it at
+# connect. It is users#edit, which already requires the user to be themselves.
+class UsersMeTest < ActionDispatch::IntegrationTest
   setup do
     ENV["COMMUNITY_EDITION"] = "0"
 
@@ -15,7 +17,7 @@ class Api::MeControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "returns the user and their organizations" do
-    get api_me_url, headers: auth_headers(@user.token)
+    get me_url, headers: json_headers(@user.token)
 
     assert_response :ok
 
@@ -28,14 +30,14 @@ class Api::MeControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "requires a token" do
-    get api_me_url
+    get me_url, headers: {Accept: "application/json"}
 
     assert_response :unauthorized
     assert_equal "Authorization token required", response.parsed_body["error"]
   end
 
   test "rejects an invalid token" do
-    get api_me_url, headers: auth_headers("nope")
+    get me_url, headers: json_headers("nope")
 
     assert_response :unauthorized
     assert_equal "Invalid token", response.parsed_body["error"]
@@ -44,7 +46,7 @@ class Api::MeControllerTest < ActionDispatch::IntegrationTest
   test "rejects an application token" do
     application = create(:application, organization: @organization)
 
-    get api_me_url, headers: auth_headers(application.token)
+    get me_url, headers: json_headers(application.token)
 
     assert_response :unauthorized
   end
@@ -55,7 +57,7 @@ class Api::MeControllerTest < ActionDispatch::IntegrationTest
     user = create(:user)
     create(:organization, name: "Unpaid").memberships.create(user: user)
 
-    get api_me_url, headers: auth_headers(user.token)
+    get me_url, headers: json_headers(user.token)
 
     assert_response :ok
 
@@ -71,7 +73,7 @@ class Api::MeControllerTest < ActionDispatch::IntegrationTest
 
     assert organization.trial_active?
 
-    get api_me_url, headers: auth_headers(user.token)
+    get me_url, headers: json_headers(user.token)
 
     assert_response :ok
     assert_equal [false], response.parsed_body["organizations"].pluck("active_subscription")
@@ -82,7 +84,7 @@ class Api::MeControllerTest < ActionDispatch::IntegrationTest
     create(:organization, name: "Unpaid").memberships.create(user: @user)
     create(:organization, :subscribed, name: "Paid").memberships.create(user: @user)
 
-    get api_me_url, headers: auth_headers(@user.token)
+    get me_url, headers: json_headers(@user.token)
 
     assert_response :ok
 
@@ -90,15 +92,24 @@ class Api::MeControllerTest < ActionDispatch::IntegrationTest
     assert_equal({"Paid" => true, "Unpaid" => false}, subscribed)
   end
 
-  test "refuses a non-JSON format" do
-    get api_me_url(format: :xml), headers: auth_headers(@user.token)
+  test "as a page, it is your own settings" do
+    sign_in(@user.email, @user.password)
 
-    assert_response :not_acceptable
+    get me_url
+
+    assert_response :success
+    assert_select "form[action=?]", user_path(@user)
   end
 
   test "does not leak the token" do
-    get api_me_url, headers: auth_headers(@user.token)
+    get me_url, headers: json_headers(@user.token)
 
     refute_includes response.body, @user.token
+  end
+
+  private
+
+  def json_headers(token)
+    {Accept: "application/json", **auth_headers(token)}
   end
 end

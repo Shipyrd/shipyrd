@@ -100,14 +100,14 @@ class DestinationsController < ApplicationController
   end
 
   def set_application
-    @application = if api_request?
+    @application = if request.format.json?
       application_for_api
     else
       current_organization.applications.find(params[:application_id])
     end
   end
 
-  # An API caller names the application by slug, or by id as before, and can
+  # A JSON caller names the application by slug, or by id as before, and can
   # reach any of their organizations' applications. A slug is unique within an
   # organization, not across them, so one found in several is refused rather
   # than guessed; organization_id picks one.
@@ -132,10 +132,6 @@ class DestinationsController < ApplicationController
       # Web usage - treat 'id' parameter as actual ID
       @application.destinations.find(params[:id])
     end
-  end
-
-  def api_request?
-    request.format.json? && @current_api_user.present?
   end
 
   # The same {"error": "Not found"} as before, plus a code saying what was not

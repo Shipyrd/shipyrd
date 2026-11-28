@@ -29,9 +29,9 @@ Rails.application.routes.draw do
     end
   end
   resource :session
-  namespace :api do
-    get "me", to: "me#show", defaults: {format: :json}
-  end
+  # Your own settings, as a page or, as JSON, who a token belongs to and their
+  # organizations. The hosted MCP server calls it at connect.
+  get "me", to: "users#edit", as: :me
   resources :invite_links
   resources :deploys
   get "billing/setup", to: "billing#setup", as: :billing_setup
