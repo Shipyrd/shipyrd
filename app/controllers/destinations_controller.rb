@@ -121,7 +121,7 @@ class DestinationsController < ApplicationController
     return @before_id if defined?(@before_id)
 
     value = params[:before_id].to_s
-    @before_id = value.match?(/\A\d+\z/) ? value.to_i : nil
+    @before_id = value.match?(/\A[1-9]\d*\z/) ? value.to_i : nil
   end
 
   # Ignoring an unusable cursor would serve the newest page again, and a caller

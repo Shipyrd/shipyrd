@@ -265,7 +265,7 @@ class DestinationsControllerTest < ActionDispatch::IntegrationTest
     test "rejects a cursor id that is not a positive integer" do
       deploy_event(version: "aaa111", status: "post-deploy", recorded_at: 1.minute.ago)
 
-      ["banana", "-1", "1.5"].each do |before_id|
+      ["banana", "-1", "1.5", "0", "00"].each do |before_id|
         get_deploys(before: 1.minute.ago.iso8601(6), before_id: before_id)
 
         assert_response :bad_request, before_id
