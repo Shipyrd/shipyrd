@@ -264,4 +264,56 @@ class DeployTest < ActiveSupport::TestCase
       end
     end
   end
+
+  describe "run_state" do
+    it "is succeeded for a post-deploy" do
+      deploy = build(:deploy, application: application, status: "post-deploy")
+
+      assert_equal "succeeded", deploy.run_state
+    end
+
+    it "is failed for a failed hook" do
+      deploy = build(:deploy, application: application, status: "failed")
+
+      assert_equal "failed", deploy.run_state
+    end
+
+    it "is in_progress for a recent unfinished hook that nothing superseded" do
+      deploy = create(:deploy, application: application, status: "pre-deploy", recorded_at: 1.minute.ago)
+
+      assert_equal "in_progress", deploy.run_state(current_event_id: deploy.id)
+    end
+
+    it "is stalled for an unfinished hook another event superseded" do
+      deploy = create(:deploy, application: application, status: "pre-deploy", recorded_at: 1.minute.ago)
+
+      assert_equal "stalled", deploy.run_state(current_event_id: deploy.id + 1)
+    end
+
+    it "is stalled once an unfinished hook goes quiet, and not a moment before" do
+      freeze_time do
+        deploy = create(:deploy, application: application, status: "pre-deploy", recorded_at: Deploy::STALLED_AFTER.ago)
+
+        assert_equal "in_progress", deploy.run_state(current_event_id: deploy.id)
+
+        deploy.recorded_at -= 1.second
+
+        assert_equal "stalled", deploy.run_state(current_event_id: deploy.id)
+      end
+    end
+
+    it "stays terminal once superseded" do
+      deploy = create(:deploy, application: application, status: "post-deploy", recorded_at: 2.days.ago)
+
+      assert_equal "succeeded", deploy.run_state(current_event_id: deploy.id + 1)
+    end
+
+    it "falls back to created_at when a hook has no recorded_at" do
+      deploy = build(:deploy, application: application, status: "pre-deploy", recorded_at: nil)
+      deploy.created_at = 1.minute.ago
+
+      assert_equal 1.minute.ago.to_i, deploy.run_at.to_i
+      assert_equal "in_progress", deploy.run_state
+    end
+  end
 end

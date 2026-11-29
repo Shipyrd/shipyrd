@@ -1,8 +1,12 @@
 class DestinationsController < ApplicationController
   DEFAULT_DEPLOYS_LIMIT = 30
+  MAX_EVENTS_PER_RUN = 10
+  MINIMUM_COMMIT_LENGTH = 7
+  COMMIT_FORMAT = /\A[0-9a-f]{#{MINIMUM_COMMIT_LENGTH},64}\z/
 
   before_action :set_application
   before_action :set_destination
+  before_action :require_valid_commit, only: :deploys
 
   # GET /destinations/1
   def show; end
@@ -11,14 +15,10 @@ class DestinationsController < ApplicationController
 
   # GET /destinations/1/deploys
   def deploys
-    recent_deploys = @application.deploys
-      .where(destination: @destination.name, command: :deploy)
-      .order(recorded_at: :desc)
-      .limit(120)
-
-    @grouped_deploys = recent_deploys.chunk_while do |a, b|
-      a.version == b.version
-    end.first(deploys_limit)
+    @commit = commit_filter
+    @include_events = ActiveModel::Type::Boolean.new.cast(params[:events])
+    @current_event_id = destination_events.pick(:id)
+    @grouped_deploys = deploy_runs
   end
 
   # PATCH/PUT /destinations/1 or /destinations/1.json
@@ -72,6 +72,66 @@ class DestinationsController < ApplicationController
   end
 
   private
+
+  def deploy_runs
+    events = scanned_events
+    runs = events.chunk_while { |newer, older| newer.version == older.version }.to_a
+    runs = runs[0...-1] if events.length == scan_limit && runs.many?
+    runs = runs.select { |run| run.first.version.to_s.downcase.start_with?(@commit) } if @commit
+
+    runs.first(deploys_limit)
+  end
+
+  # Every event of a matching run carries the matching version, so the oldest and
+  # newest matches bound every row needed to group them. Anchoring the scan there
+  # rather than at the top of history is what lets an old commit be found at all.
+  def scanned_events
+    scope = destination_events
+
+    if @commit
+      return [] if commit_event_window.nil?
+
+      scope = scope.where(recorded_at: commit_event_window)
+    end
+
+    scope.limit(scan_limit).to_a
+  end
+
+  def destination_events
+    @application.deploys
+      .where(destination: @destination.name, command: :deploy)
+      .order(recorded_at: :desc, id: :desc)
+  end
+
+  def commit_event_window
+    return @commit_event_window if defined?(@commit_event_window)
+
+    newest = matching_events.maximum(:recorded_at)
+    @commit_event_window = newest && (matching_events.minimum(:recorded_at)..newest)
+  end
+
+  def matching_events
+    destination_events.where("version LIKE ?", "#{Deploy.sanitize_sql_like(@commit)}%")
+  end
+
+  def scan_limit
+    deploys_limit * MAX_EVENTS_PER_RUN
+  end
+
+  def commit_filter
+    commit = params[:commit].to_s.strip.downcase
+
+    commit if commit.match?(COMMIT_FORMAT)
+  end
+
+  def require_valid_commit
+    return if params[:commit].blank?
+    return if commit_filter
+
+    render json: {
+      error: "commit must be #{MINIMUM_COMMIT_LENGTH} to 64 hexadecimal characters"
+    }, status: :bad_request
+  end
 
   def deploys_limit
     limit = params[:limit].to_i
