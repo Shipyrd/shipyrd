@@ -79,12 +79,28 @@ class DestinationsController < ApplicationController
   end
 
   def completed_deploys
-    scope = destination_events.completed
-    scope = scope.where(recorded_at: ...before) if before
+    # One row beyond the page, so a cursor is only offered when more history
+    # really follows rather than whenever a page happens to fill.
+    deploys = after_cursor(destination_events.completed).limit(deploys_limit + 1).to_a
+    return deploys unless deploys.length > deploys_limit
 
-    deploys = scope.limit(deploys_limit).to_a
-    @next_before = deploys.last.recorded_at if deploys.length == deploys_limit
+    deploys = deploys.first(deploys_limit)
+    @next_before = deploys.last.recorded_at
+    @next_before_id = deploys.last.id
     deploys
+  end
+
+  # recorded_at alone is not unique, so a page boundary falling between rows that
+  # share one would skip the rows it did not return. The cursor carries the id as
+  # well and compares on the pair, matching the order the rows came back in.
+  def after_cursor(scope)
+    return scope unless before
+    return scope.where(recorded_at: ...before) unless before_id
+
+    scope.where(
+      "deploys.recorded_at < :before OR (deploys.recorded_at = :before AND deploys.id < :before_id)",
+      before: before, before_id: before_id
+    )
   end
 
   def destination_events
@@ -101,13 +117,24 @@ class DestinationsController < ApplicationController
     @before = nil
   end
 
-  # Ignoring an unparseable cursor would serve the newest page again, and a
-  # caller paging back through history would never reach the end.
-  def require_valid_before
-    return if params[:before].blank?
-    return if before
+  def before_id
+    return @before_id if defined?(@before_id)
 
-    render json: {error: "before must be an ISO 8601 time"}, status: :bad_request
+    value = params[:before_id].to_s
+    @before_id = value.match?(/\A\d+\z/) ? value.to_i : nil
+  end
+
+  # Ignoring an unusable cursor would serve the newest page again, and a caller
+  # paging back through history would never reach the end.
+  def require_valid_before
+    return render_bad_cursor("before must be an ISO 8601 time") if params[:before].present? && before.nil?
+    return if params[:before_id].blank? || before_id
+
+    render_bad_cursor("before_id must be a positive integer")
+  end
+
+  def render_bad_cursor(message)
+    render json: {error: message}, status: :bad_request
   end
 
   def deploys_limit

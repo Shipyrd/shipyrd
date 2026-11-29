@@ -85,6 +85,18 @@ class DeployTest < ActiveSupport::TestCase
       assert_equal "#{application.repository_url}/compare/oldest-sha...middle-sha", middle.compare_url
     end
 
+    it "compares against a predecessor recorded in the same second" do
+      application.update!(repository_url: "https://github.com/nickhammond/shipyrd")
+
+      attributes = {application: application, command: :deploy, status: "post-deploy"}
+      shared = 2.minutes.ago.change(usec: 0)
+      create(:deploy, **attributes, version: "oldest-sha", recorded_at: 5.minutes.ago)
+      create(:deploy, **attributes, version: "tied-sha", recorded_at: shared)
+      later = create(:deploy, **attributes, version: "later-sha", recorded_at: shared)
+
+      assert_equal "#{application.repository_url}/compare/tied-sha...later-sha", later.compare_url
+    end
+
     it "renders nil if not github or gitlab" do
       application.update!(repository_url: nil)
       deploy = build(:deploy, application: application)

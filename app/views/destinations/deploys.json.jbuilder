@@ -11,4 +11,5 @@ json.deploys @deploys do |deploy|
   json.compare_url deploy.compare_url
 end
 
-json.next_before @next_before
+json.next_before @next_before&.iso8601(6)
+json.next_before_id @next_before_id

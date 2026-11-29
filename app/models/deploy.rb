@@ -57,9 +57,11 @@ class Deploy < ApplicationRecord
 
     application.deploys.completed.where(
       destination: destination,
-      command: %i[deploy setup],
-      recorded_at: ...recorded_at
-    ).where.not(id: id).order(recorded_at: :desc, id: :desc).first
+      command: %i[deploy setup]
+    ).where(
+      "deploys.recorded_at < :at OR (deploys.recorded_at = :at AND deploys.id < :id)",
+      at: recorded_at, id: id
+    ).order(recorded_at: :desc, id: :desc).first
   end
 
   def user

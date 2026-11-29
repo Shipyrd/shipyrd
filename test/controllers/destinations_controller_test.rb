@@ -229,6 +229,48 @@ class DestinationsControllerTest < ActionDispatch::IntegrationTest
 
       assert_response :ok
       assert_nil response.parsed_body["next_before"]
+      assert_nil response.parsed_body["next_before_id"]
+    end
+
+    test "reports no cursor when the last page is exactly full" do
+      2.times { |i| deploy_event(version: "v#{i}", status: "post-deploy", recorded_at: (5 - i).minutes.ago) }
+
+      get_deploys(limit: 2)
+
+      assert_response :ok
+      assert_equal 2, response.parsed_body["deploys"].length
+      assert_nil response.parsed_body["next_before"]
+    end
+
+    test "pages through deploys sharing a recorded_at without skipping any" do
+      shared = 5.minutes.ago.change(usec: 0)
+      deploy_event(version: "newest0", status: "post-deploy", recorded_at: 2.minutes.ago.change(usec: 0))
+      deploy_event(version: "tie_a00", status: "post-deploy", recorded_at: shared)
+      deploy_event(version: "tie_b00", status: "post-deploy", recorded_at: shared)
+      deploy_event(version: "oldest0", status: "post-deploy", recorded_at: 9.minutes.ago.change(usec: 0))
+
+      assert_equal %w[newest0 tie_b00 tie_a00 oldest0], paged_versions(limit: 2)
+    end
+
+    test "pages across a sub-second boundary without skipping any" do
+      base = Time.zone.parse("2026-01-13T13:10:04.978277Z")
+      deploy_event(version: "newest0", status: "post-deploy", recorded_at: base + 1.second)
+      deploy_event(version: "micro_a", status: "post-deploy", recorded_at: base)
+      deploy_event(version: "micro_b", status: "post-deploy", recorded_at: base - Rational(1, 10_000))
+      deploy_event(version: "oldest0", status: "post-deploy", recorded_at: base - 1.second)
+
+      assert_equal %w[newest0 micro_a micro_b oldest0], paged_versions(limit: 2)
+    end
+
+    test "rejects a cursor id that is not a positive integer" do
+      deploy_event(version: "aaa111", status: "post-deploy", recorded_at: 1.minute.ago)
+
+      ["banana", "-1", "1.5"].each do |before_id|
+        get_deploys(before: 1.minute.ago.iso8601(6), before_id: before_id)
+
+        assert_response :bad_request, before_id
+        assert_match "before_id", response.parsed_body["error"]
+      end
     end
 
     test "rejects an unparseable cursor rather than serving the newest page again" do
@@ -327,6 +369,24 @@ class DestinationsControllerTest < ActionDispatch::IntegrationTest
 
   def deploy_event(**attributes)
     create(:deploy, application: @application, destination: @destination.name, **attributes)
+  end
+
+  def paged_versions(limit:)
+    seen = []
+    cursor = {}
+
+    10.times do
+      get_deploys(limit: limit, **cursor)
+
+      assert_response :ok
+      body = response.parsed_body
+      seen.concat(body["deploys"].pluck("version"))
+      break if body["next_before"].blank?
+
+      cursor = {before: body["next_before"], before_id: body["next_before_id"]}
+    end
+
+    seen
   end
 
   def get_deploys(**params)
