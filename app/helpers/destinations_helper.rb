@@ -10,14 +10,6 @@ module DestinationsHelper
     end
   end
 
-  def deploy_run_duration(events)
-    started = events.last.recorded_at
-    finished = events.first.recorded_at
-    return nil if started.blank? || finished.blank?
-
-    (finished - started).round
-  end
-
   def destination_badge(destination, style, format = :image)
     badge_url = url_for(
       controller: :badge,

@@ -1,12 +1,10 @@
 class DestinationsController < ApplicationController
   DEFAULT_DEPLOYS_LIMIT = 30
-  MAX_EVENTS_PER_RUN = 10
-  MINIMUM_COMMIT_LENGTH = 7
-  COMMIT_FORMAT = /\A[0-9a-f]{#{MINIMUM_COMMIT_LENGTH},64}\z/
+  RECENT_EVENTS = 120
 
   before_action :set_application
   before_action :set_destination
-  before_action :require_valid_commit, only: :deploys
+  before_action :require_valid_before, only: :deploys
 
   # GET /destinations/1
   def show; end
@@ -15,10 +13,10 @@ class DestinationsController < ApplicationController
 
   # GET /destinations/1/deploys
   def deploys
-    @commit = commit_filter
-    @include_events = ActiveModel::Type::Boolean.new.cast(params[:events])
-    @current_event_id = destination_events.pick(:id)
-    @grouped_deploys = deploy_runs
+    respond_to do |format|
+      format.html { @grouped_deploys = grouped_deploys }
+      format.json { @deploys = completed_deploys }
+    end
   end
 
   # PATCH/PUT /destinations/1 or /destinations/1.json
@@ -73,28 +71,22 @@ class DestinationsController < ApplicationController
 
   private
 
-  def deploy_runs
-    events = scanned_events
-    runs = events.chunk_while { |newer, older| newer.version == older.version }.to_a
-    runs = runs[0...-1] if events.length == scan_limit && runs.many?
-    runs = runs.select { |run| run.first.version.to_s.downcase.start_with?(@commit) } if @commit
-
-    runs.first(deploys_limit)
+  def grouped_deploys
+    destination_events
+      .limit(RECENT_EVENTS)
+      .chunk_while { |newer, older| newer.version == older.version }
+      .first(deploys_limit)
   end
 
-  # Every event of a matching run carries the matching version, so the oldest and
-  # newest matches bound every row needed to group them. Anchoring the scan there
-  # rather than at the top of history is what lets an old commit be found at all.
-  def scanned_events
-    scope = destination_events
+  # Kamal's post-deploy hook is what reports a deploy finished, so one of these
+  # rows is one complete deploy rather than one of its lifecycle events.
+  def completed_deploys
+    scope = destination_events.where(status: "post-deploy")
+    scope = scope.where(recorded_at: ...before) if before
 
-    if @commit
-      return [] if commit_event_window.nil?
-
-      scope = scope.where(recorded_at: commit_event_window)
-    end
-
-    scope.limit(scan_limit).to_a
+    deploys = scope.limit(deploys_limit).to_a
+    @next_before = deploys.last.recorded_at if deploys.length == deploys_limit
+    deploys
   end
 
   def destination_events
@@ -103,34 +95,21 @@ class DestinationsController < ApplicationController
       .order(recorded_at: :desc, id: :desc)
   end
 
-  def commit_event_window
-    return @commit_event_window if defined?(@commit_event_window)
+  def before
+    return @before if defined?(@before)
 
-    newest = matching_events.maximum(:recorded_at)
-    @commit_event_window = newest && (matching_events.minimum(:recorded_at)..newest)
+    @before = params[:before].present? ? Time.zone.parse(params[:before].to_s) : nil
+  rescue ArgumentError
+    @before = nil
   end
 
-  def matching_events
-    destination_events.where("version LIKE ?", "#{Deploy.sanitize_sql_like(@commit)}%")
-  end
+  # Ignoring an unparseable cursor would serve the newest page again, and a
+  # caller paging back through history would never reach the end.
+  def require_valid_before
+    return if params[:before].blank?
+    return if before
 
-  def scan_limit
-    deploys_limit * MAX_EVENTS_PER_RUN
-  end
-
-  def commit_filter
-    commit = params[:commit].to_s.strip.downcase
-
-    commit if commit.match?(COMMIT_FORMAT)
-  end
-
-  def require_valid_commit
-    return if params[:commit].blank?
-    return if commit_filter
-
-    render json: {
-      error: "commit must be #{MINIMUM_COMMIT_LENGTH} to 64 hexadecimal characters"
-    }, status: :bad_request
+    render json: {error: "before must be an ISO 8601 time"}, status: :bad_request
   end
 
   def deploys_limit

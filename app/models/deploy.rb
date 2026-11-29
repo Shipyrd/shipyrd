@@ -12,8 +12,6 @@ class Deploy < ApplicationRecord
 
   KNOWN_HOOKS = %w[pre-deploy post-deploy failed].freeze
 
-  STALLED_AFTER = 30.minutes
-
   def full_command
     "#{command} #{subcommand}"
   end
@@ -51,11 +49,14 @@ class Deploy < ApplicationRecord
   end
 
   def previous_deploy
+    return nil if recorded_at.blank?
+
     application.deploys.where(
       destination: destination,
       command: %i[deploy setup],
-      status: "post-deploy"
-    ).where.not(id: id).last
+      status: "post-deploy",
+      recorded_at: ...recorded_at
+    ).where.not(id: id).order(recorded_at: :desc, id: :desc).first
   end
 
   def user
@@ -72,18 +73,6 @@ class Deploy < ApplicationRecord
     @target_destination ||= application.destinations.find_by(name: destination) # rubocop:disable Rails/FindByOrAssignmentMemoization
   end
 
-  def run_state(current_event_id: nil)
-    return "succeeded" if status == "post-deploy"
-    return "failed" if status == "failed"
-    return "stalled" if superseded?(current_event_id) || stalled?
-
-    "in_progress"
-  end
-
-  def run_at
-    recorded_at || created_at
-  end
-
   def progress_value
     case status
     when "pre-connect" then 1
@@ -95,14 +84,6 @@ class Deploy < ApplicationRecord
   end
 
   private
-
-  def superseded?(current_event_id)
-    current_event_id.present? && id != current_event_id
-  end
-
-  def stalled?
-    run_at < STALLED_AFTER.ago
-  end
 
   def destination_deploy_block_state
     return true if target_destination.blank?
