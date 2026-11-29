@@ -12,8 +12,8 @@ class Deploy < ApplicationRecord
 
   KNOWN_HOOKS = %w[pre-deploy post-deploy failed].freeze
 
-  # Kamal's post-deploy hook is what reports a deploy finished, so one of these
-  # rows is one complete deploy rather than one of its lifecycle events.
+  # Whichever tool reported it, a deploy records post-deploy when it finishes, so
+  # one of these rows is one finished deploy rather than one stage of one.
   scope :completed, -> { where(status: "post-deploy") }
 
   def full_command
