@@ -3,6 +3,16 @@ require "test_helper"
 class DeployTest < ActiveSupport::TestCase
   let(:application) { create(:application) }
 
+  describe ".completed" do
+    it "finds the deploys a post-deploy hook reported finished" do
+      finished = create(:deploy, application: application, status: "post-deploy")
+      create(:deploy, application: application, status: "pre-deploy")
+      create(:deploy, application: application, status: "failed")
+
+      assert_equal [finished], application.deploys.completed
+    end
+  end
+
   describe "set_service_name" do
     it "split service_version" do
       assert_equal "app", create(:deploy, service_version: "app@123", application: application).service

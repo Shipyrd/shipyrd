@@ -78,10 +78,8 @@ class DestinationsController < ApplicationController
       .first(deploys_limit)
   end
 
-  # Kamal's post-deploy hook is what reports a deploy finished, so one of these
-  # rows is one complete deploy rather than one of its lifecycle events.
   def completed_deploys
-    scope = destination_events.where(status: "post-deploy")
+    scope = destination_events.completed
     scope = scope.where(recorded_at: ...before) if before
 
     deploys = scope.limit(deploys_limit).to_a

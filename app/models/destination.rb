@@ -81,10 +81,9 @@ class Destination < ApplicationRecord
   end
 
   def latest_post_deploy
-    deploys.where(
+    deploys.completed.where(
       destination: name,
-      command: %i[deploy setup],
-      status: "post-deploy"
+      command: %i[deploy setup]
     ).last
   end
 

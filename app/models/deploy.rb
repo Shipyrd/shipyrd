@@ -12,6 +12,10 @@ class Deploy < ApplicationRecord
 
   KNOWN_HOOKS = %w[pre-deploy post-deploy failed].freeze
 
+  # Kamal's post-deploy hook is what reports a deploy finished, so one of these
+  # rows is one complete deploy rather than one of its lifecycle events.
+  scope :completed, -> { where(status: "post-deploy") }
+
   def full_command
     "#{command} #{subcommand}"
   end
@@ -51,10 +55,9 @@ class Deploy < ApplicationRecord
   def previous_deploy
     return nil if recorded_at.blank?
 
-    application.deploys.where(
+    application.deploys.completed.where(
       destination: destination,
       command: %i[deploy setup],
-      status: "post-deploy",
       recorded_at: ...recorded_at
     ).where.not(id: id).order(recorded_at: :desc, id: :desc).first
   end
