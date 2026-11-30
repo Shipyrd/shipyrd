@@ -1,10 +1,10 @@
 class DestinationsController < ApplicationController
-  DEFAULT_DEPLOYS_LIMIT = 30
+  DEFAULT_PER_PAGE = 30
+  MAX_PER_PAGE = 100
   RECENT_EVENTS = 120
 
   before_action :set_application
   before_action :set_destination
-  before_action :require_valid_before, only: :deploys
 
   # GET /destinations/1
   def show; end
@@ -15,7 +15,10 @@ class DestinationsController < ApplicationController
   def deploys
     respond_to do |format|
       format.html { @grouped_deploys = grouped_deploys }
-      format.json { @deploys = completed_deploys }
+      format.json do
+        @deploys = completed_deploys
+        paginate_deploys
+      end
     end
   end
 
@@ -75,32 +78,11 @@ class DestinationsController < ApplicationController
     destination_events
       .limit(RECENT_EVENTS)
       .chunk_while { |newer, older| newer.version == older.version }
-      .first(deploys_limit)
+      .first(DEFAULT_PER_PAGE)
   end
 
   def completed_deploys
-    # One row beyond the page, so a cursor is only offered when more history
-    # really follows rather than whenever a page happens to fill.
-    deploys = after_cursor(destination_events.completed).limit(deploys_limit + 1).to_a
-    return deploys unless deploys.length > deploys_limit
-
-    deploys = deploys.first(deploys_limit)
-    @next_before = deploys.last.recorded_at
-    @next_before_id = deploys.last.id
-    deploys
-  end
-
-  # recorded_at alone is not unique, so a page boundary falling between rows that
-  # share one would skip the rows it did not return. The cursor carries the id as
-  # well and compares on the pair, matching the order the rows came back in.
-  def after_cursor(scope)
-    return scope unless before
-    return scope.where(recorded_at: ...before) unless before_id
-
-    scope.where(
-      "deploys.recorded_at < :before OR (deploys.recorded_at = :before AND deploys.id < :before_id)",
-      before: before, before_id: before_id
-    )
+    destination_events.completed.offset((page - 1) * per_page).limit(per_page).to_a
   end
 
   def destination_events
@@ -109,38 +91,36 @@ class DestinationsController < ApplicationController
       .order(recorded_at: :desc, id: :desc)
   end
 
-  def before
-    return @before if defined?(@before)
-
-    @before = params[:before].present? ? Time.zone.parse(params[:before].to_s) : nil
-  rescue ArgumentError
-    @before = nil
+  def page
+    @page ||= [params[:page].to_i, 1].max
   end
 
-  def before_id
-    return @before_id if defined?(@before_id)
-
-    value = params[:before_id].to_s
-    @before_id = value.match?(/\A[1-9]\d*\z/) ? value.to_i : nil
+  def per_page
+    @per_page ||= begin
+      requested = params[:per_page].to_i
+      requested.positive? ? requested.clamp(1, MAX_PER_PAGE) : DEFAULT_PER_PAGE
+    end
   end
 
-  # Ignoring an unusable cursor would serve the newest page again, and a caller
-  # paging back through history would never reach the end.
-  def require_valid_before
-    return render_bad_cursor("before must be an ISO 8601 time") if params[:before].present? && before.nil?
-    return if params[:before_id].blank? || before_id
+  # Which pages exist travels in the Link header rather than the body, so the
+  # body stays a plain list of deploys.
+  def paginate_deploys
+    last_page = [(destination_events.completed.count.to_f / per_page).ceil, 1].max
+    links = []
+    links << page_link(page - 1, "prev") if page > 1
+    links << page_link(page + 1, "next") if page < last_page
+    links << page_link(last_page, "last") if page < last_page
+    links << page_link(1, "first") if page > 1
 
-    render_bad_cursor("before_id must be a positive integer")
+    response.headers["Link"] = links.join(", ") if links.any?
   end
 
-  def render_bad_cursor(message)
-    render json: {error: message}, status: :bad_request
-  end
+  def page_link(number, rel)
+    url = deploys_application_destination_url(
+      params[:application_id], params[:id], format: :json, page: number, per_page: per_page
+    )
 
-  def deploys_limit
-    limit = params[:limit].to_i
-
-    limit.positive? ? limit.clamp(1, DEFAULT_DEPLOYS_LIMIT) : DEFAULT_DEPLOYS_LIMIT
+    %(<#{url}>; rel="#{rel}")
   end
 
   def set_application

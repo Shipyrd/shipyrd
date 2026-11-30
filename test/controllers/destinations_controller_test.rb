@@ -150,7 +150,7 @@ class DestinationsControllerTest < ActionDispatch::IntegrationTest
       @organization.memberships.create(user: @user)
     end
 
-    test "returns one row per completed deploy, newest first" do
+    test "returns a list of the completed deploys, newest first" do
       deploy_event(version: "aaa111", status: "pre-deploy", recorded_at: 4.minutes.ago)
       deploy_event(version: "aaa111", status: "post-deploy", recorded_at: 3.minutes.ago, runtime: 42)
       deploy_event(version: "bbb222", status: "post-deploy", recorded_at: 2.minutes.ago, commit_message: "Latest work")
@@ -160,11 +160,12 @@ class DestinationsControllerTest < ActionDispatch::IntegrationTest
       assert_response :ok
 
       body = response.parsed_body
-      assert_equal @application.slug, body.dig("application", "slug")
-      assert_equal "production", body["destination"]
-      assert_equal %w[bbb222 aaa111], body["deploys"].pluck("version")
-      assert_equal 42, body["deploys"].last["runtime"]
-      assert_equal "Latest work", body["deploys"].first["commit_message"]
+      assert_kind_of Array, body
+      assert_equal %w[bbb222 aaa111], body.pluck("version")
+      assert_equal 42, body.last["runtime"]
+      assert_equal "Latest work", body.first["commit_message"]
+      assert_equal "production", body.first["destination"]
+      assert_match %r{/deploys/\d+\.json\z}, body.first["url"]
     end
 
     test "leaves out the lifecycle events of an unfinished deploy" do
@@ -175,10 +176,10 @@ class DestinationsControllerTest < ActionDispatch::IntegrationTest
       get_deploys
 
       assert_response :ok
-      assert_empty response.parsed_body["deploys"]
+      assert_empty response.parsed_body
     end
 
-    test "reports a redeployed version as its own row" do
+    test "reports a redeployed version as its own entry" do
       deploy_event(version: "aaa111", status: "post-deploy", recorded_at: 3.minutes.ago)
       deploy_event(version: "bbb222", status: "post-deploy", recorded_at: 2.minutes.ago)
       deploy_event(version: "aaa111", status: "post-deploy", recorded_at: 1.minute.ago)
@@ -186,60 +187,15 @@ class DestinationsControllerTest < ActionDispatch::IntegrationTest
       get_deploys
 
       assert_response :ok
-      assert_equal %w[aaa111 bbb222 aaa111], response.parsed_body["deploys"].pluck("version")
+      assert_equal %w[aaa111 bbb222 aaa111], response.parsed_body.pluck("version")
     end
 
-    test "pages back through history with the cursor it returns" do
-      5.times { |i| deploy_event(version: "v#{i}", status: "post-deploy", recorded_at: (10 - i).minutes.ago.change(usec: 0)) }
+    test "pages with page and per_page, seeing every deploy once" do
+      5.times { |i| deploy_event(version: "v#{i}", status: "post-deploy", recorded_at: (10 - i).minutes.ago) }
 
-      get_deploys(limit: 2)
-
-      assert_response :ok
-      first_page = response.parsed_body
-      assert_equal %w[v4 v3], first_page["deploys"].pluck("version")
-      assert_not_nil first_page["next_before"]
-
-      get_deploys(limit: 2, before: first_page["next_before"])
-
-      second_page = response.parsed_body
-      assert_equal %w[v2 v1], second_page["deploys"].pluck("version")
-
-      get_deploys(limit: 2, before: second_page["next_before"])
-
-      last_page = response.parsed_body
-      assert_equal %w[v0], last_page["deploys"].pluck("version")
-      assert_nil last_page["next_before"]
-    end
-
-    test "the cursor excludes the deploy it points at, so no row is seen twice" do
-      3.times { |i| deploy_event(version: "v#{i}", status: "post-deploy", recorded_at: (5 - i).minutes.ago.change(usec: 0)) }
-
-      get_deploys(limit: 1)
-      cursor = response.parsed_body["next_before"]
-
-      get_deploys(before: cursor)
-
-      assert_equal %w[v1 v0], response.parsed_body["deploys"].pluck("version")
-    end
-
-    test "reports no cursor when the last page is not full" do
-      deploy_event(version: "aaa111", status: "post-deploy", recorded_at: 1.minute.ago)
-
-      get_deploys(limit: 2)
-
-      assert_response :ok
-      assert_nil response.parsed_body["next_before"]
-      assert_nil response.parsed_body["next_before_id"]
-    end
-
-    test "reports no cursor when the last page is exactly full" do
-      2.times { |i| deploy_event(version: "v#{i}", status: "post-deploy", recorded_at: (5 - i).minutes.ago) }
-
-      get_deploys(limit: 2)
-
-      assert_response :ok
-      assert_equal 2, response.parsed_body["deploys"].length
-      assert_nil response.parsed_body["next_before"]
+      assert_equal %w[v4 v3], get_deploys(per_page: 2, page: 1).pluck("version")
+      assert_equal %w[v2 v1], get_deploys(per_page: 2, page: 2).pluck("version")
+      assert_equal %w[v0], get_deploys(per_page: 2, page: 3).pluck("version")
     end
 
     test "pages through deploys sharing a recorded_at without skipping any" do
@@ -249,53 +205,58 @@ class DestinationsControllerTest < ActionDispatch::IntegrationTest
       deploy_event(version: "tie_b00", status: "post-deploy", recorded_at: shared)
       deploy_event(version: "oldest0", status: "post-deploy", recorded_at: 9.minutes.ago.change(usec: 0))
 
-      assert_equal %w[newest0 tie_b00 tie_a00 oldest0], paged_versions(limit: 2)
+      seen = (1..2).flat_map { |page| get_deploys(per_page: 2, page: page).pluck("version") }
+
+      assert_equal %w[newest0 tie_b00 tie_a00 oldest0], seen
     end
 
-    test "pages across a sub-second boundary without skipping any" do
-      base = Time.zone.parse("2026-01-13T13:10:04.978277Z")
-      deploy_event(version: "newest0", status: "post-deploy", recorded_at: base + 1.second)
-      deploy_event(version: "micro_a", status: "post-deploy", recorded_at: base)
-      deploy_event(version: "micro_b", status: "post-deploy", recorded_at: base - Rational(1, 10_000))
-      deploy_event(version: "oldest0", status: "post-deploy", recorded_at: base - 1.second)
-
-      assert_equal %w[newest0 micro_a micro_b oldest0], paged_versions(limit: 2)
-    end
-
-    test "rejects a cursor id that is not a positive integer" do
+    test "a page beyond the last one is empty rather than an error" do
       deploy_event(version: "aaa111", status: "post-deploy", recorded_at: 1.minute.ago)
 
-      ["banana", "-1", "1.5", "0", "00"].each do |before_id|
-        get_deploys(before: 1.minute.ago.iso8601(6), before_id: before_id)
+      get_deploys(page: 9)
 
-        assert_response :bad_request, before_id
-        assert_match "before_id", response.parsed_body["error"]
-      end
+      assert_response :ok
+      assert_empty response.parsed_body
     end
 
-    test "rejects an unparseable cursor rather than serving the newest page again" do
+    test "defaults to the first page of thirty, clamping per_page to a hundred" do
       deploy_event(version: "aaa111", status: "post-deploy", recorded_at: 1.minute.ago)
 
-      ["banana", "2026-13-45", "2026-11-28T99:99:99Z"].each do |cursor|
-        get_deploys(before: cursor)
+      [{}, {page: 0}, {page: "banana"}, {per_page: 0}, {per_page: "banana"}, {per_page: 9999}].each do |params|
+        get_deploys(**params)
 
-        assert_response :bad_request, cursor
-        assert_match "ISO 8601", response.parsed_body["error"]
+        assert_response :ok, params.inspect
+        assert_equal ["aaa111"], response.parsed_body.pluck("version"), params.inspect
       end
     end
 
-    test "honours a limit, clamps one beyond the page size and ignores a bad one" do
-      3.times { |i| deploy_event(version: "v#{i}", status: "post-deploy", recorded_at: (5 - i).minutes.ago) }
+    test "links to the next and last pages, and back to the previous and first" do
+      5.times { |i| deploy_event(version: "v#{i}", status: "post-deploy", recorded_at: (10 - i).minutes.ago) }
 
-      get_deploys(limit: 2)
-      assert_equal 2, response.parsed_body["deploys"].length
+      get_deploys(per_page: 2, page: 1)
+      links = parse_link_header
 
-      [999, 0, "banana"].each do |limit|
-        get_deploys(limit: limit)
+      assert_nil links["prev"]
+      assert_nil links["first"]
+      assert_match "page=2", links.fetch("next")
+      assert_match "page=3", links.fetch("last")
+      assert_match "per_page=2", links.fetch("next")
 
-        assert_response :ok
-        assert_equal 3, response.parsed_body["deploys"].length, limit.inspect
-      end
+      get_deploys(per_page: 2, page: 2)
+      links = parse_link_header
+
+      assert_match "page=1", links.fetch("prev")
+      assert_match "page=1", links.fetch("first")
+      assert_match "page=3", links.fetch("next")
+    end
+
+    test "omits the link header when every deploy fits on one page" do
+      deploy_event(version: "aaa111", status: "post-deploy", recorded_at: 1.minute.ago)
+
+      get_deploys
+
+      assert_response :ok
+      assert_nil response.headers["Link"]
     end
 
     test "excludes other destinations" do
@@ -306,7 +267,7 @@ class DestinationsControllerTest < ActionDispatch::IntegrationTest
       get_deploys
 
       assert_response :ok
-      assert_equal ["prod1"], response.parsed_body["deploys"].pluck("version")
+      assert_equal ["prod1"], response.parsed_body.pluck("version")
     end
 
     test "404s for another organization's application" do
@@ -328,7 +289,7 @@ class DestinationsControllerTest < ActionDispatch::IntegrationTest
         headers: auth_headers(@user.token)
 
       assert_response :ok
-      assert_equal ["default1"], response.parsed_body["deploys"].pluck("version")
+      assert_equal ["default1"], response.parsed_body.pluck("version")
     end
   end
 
@@ -371,27 +332,18 @@ class DestinationsControllerTest < ActionDispatch::IntegrationTest
     create(:deploy, application: @application, destination: @destination.name, **attributes)
   end
 
-  def paged_versions(limit:)
-    seen = []
-    cursor = {}
-
-    10.times do
-      get_deploys(limit: limit, **cursor)
-
-      assert_response :ok
-      body = response.parsed_body
-      seen.concat(body["deploys"].pluck("version"))
-      break if body["next_before"].blank?
-
-      cursor = {before: body["next_before"], before_id: body["next_before_id"]}
+  def parse_link_header
+    (response.headers["Link"] || "").split(",").each_with_object({}) do |part, links|
+      url, rel = part.strip.match(/\A<(.+)>; rel="(.+)"\z/)&.captures
+      links[rel] = url if rel
     end
-
-    seen
   end
 
   def get_deploys(**params)
     get deploys_application_destination_path(@application, @destination.name, format: :json),
       params: params,
       headers: auth_headers(@user.token)
+
+    response.parsed_body
   end
 end
