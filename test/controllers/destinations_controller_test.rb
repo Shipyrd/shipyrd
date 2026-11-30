@@ -165,7 +165,9 @@ class DestinationsControllerTest < ActionDispatch::IntegrationTest
       assert_equal 42, body.last["runtime"]
       assert_equal "Latest work", body.first["commit_message"]
       assert_equal "production", body.first["destination"]
-      assert_match %r{/deploys/\d+\.json\z}, body.first["url"]
+      # No url: /deploys/:id needs an application token, not the user token this
+      # endpoint takes, so a link from here would not resolve.
+      assert_not body.first.key?("url")
     end
 
     test "leaves out the lifecycle events of an unfinished deploy" do
@@ -248,6 +250,35 @@ class DestinationsControllerTest < ActionDispatch::IntegrationTest
       assert_match "page=1", links.fetch("prev")
       assert_match "page=1", links.fetch("first")
       assert_match "page=3", links.fetch("next")
+    end
+
+    test "links keep organization_id, so a slug shared by two organizations still resolves" do
+      other = create(:organization)
+      other.memberships.create(user: @user)
+      create(:application, organization: other, name: @application.name)
+
+      assert_equal 2, @user.applications.where(slug: @application.slug).count
+
+      get deploys_application_destination_path(@application.slug, @destination.name, format: :json),
+        params: {per_page: 1, organization_id: @organization.id},
+        headers: auth_headers(@user.token)
+
+      assert_response :ok
+
+      2.times { |i| deploy_event(version: "v#{i}", status: "post-deploy", recorded_at: (5 - i).minutes.ago) }
+
+      get deploys_application_destination_path(@application.slug, @destination.name, format: :json),
+        params: {per_page: 1, organization_id: @organization.id},
+        headers: auth_headers(@user.token)
+
+      assert_response :ok
+      following = parse_link_header.fetch("next")
+      assert_match "organization_id=#{@organization.id}", following
+
+      get URI(following).request_uri, headers: auth_headers(@user.token)
+
+      assert_response :ok
+      assert_equal ["v0"], response.parsed_body.pluck("version")
     end
 
     test "omits the link header when every deploy fits on one page" do

@@ -115,9 +115,13 @@ class DestinationsController < ApplicationController
     response.headers["Link"] = links.join(", ") if links.any?
   end
 
+  # organization_id has to travel with the link: without it a slug that several
+  # of the caller's organizations share stops resolving, and following the link
+  # would answer 422 after the first request succeeded.
   def page_link(number, rel)
     url = deploys_application_destination_url(
-      params[:application_id], params[:id], format: :json, page: number, per_page: per_page
+      params[:application_id], params[:id], format: :json, page: number, per_page: per_page,
+      organization_id: params[:organization_id].presence
     )
 
     %(<#{url}>; rel="#{rel}")
