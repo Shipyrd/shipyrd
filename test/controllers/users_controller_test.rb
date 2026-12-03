@@ -233,6 +233,37 @@ class UsersControllerTest < ActionDispatch::IntegrationTest
 
         assert_not @user.reload.weekly_deploy_summary?
       end
+
+      test "settings keep your API token behind a reveal, with copy and rotate" do
+        get edit_user_url(@user)
+
+        assert_select "details #user_api_token", text: @user.token
+        assert_select "button[data-clipboard-text=?]", @user.token
+        assert_select "form[action=?]", api_token_path
+      end
+
+      test "settings are never served from Turbo's cache" do
+        get edit_user_url(@user)
+
+        assert_select "meta[name='turbo-cache-control'][content='no-cache']"
+      end
+
+      test "settings explain how to connect to the MCP server with the token" do
+        get edit_user_url(@user)
+
+        assert_select "#mcp" do
+          assert_select "#mcp_url", text: "https://mcp.shipyrd.io/mcp"
+          assert_select "*", text: /OAuth is not supported/
+          assert_select "#mcp_claude_code", text: /Authorization: Bearer <your API token>/
+          assert_select "#mcp_json_config", text: /"Authorization": "Bearer <your API token>"/
+          assert_select "button[data-clipboard-text*=?]", "Authorization: Bearer #{@user.token}", count: 1
+          assert_select "button[data-clipboard-text*=?]", %("Authorization": "Bearer #{@user.token}"), count: 1
+
+          %w[whoami list_applications get_destination lock_destination unlock_destination].each do |tool|
+            assert_select "code", text: tool
+          end
+        end
+      end
     end
   end
 end

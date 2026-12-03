@@ -1,0 +1,26 @@
+<section id="api_token">
+  <h3 class="is-size-4 has-text-weight-medium mb-3">API token</h3>
+
+  <p class="mb-4">
+    <small>
+      Your personal API token. Anything that sends it acts as you in Shipyrd, so keep it secret.
+    </small>
+  </p>
+
+  <details class="field">
+    <summary>Show token</summary>
+    <code id="user_api_token"><%= user.token %></code>
+  </details>
+
+  <div class="buttons">
+    <%= render "shared/copy_to_clipboard", text: user.token, label: "token", button_class: "is-small" %>
+
+    <%= button_to api_token_path,
+          method: :patch,
+          class: "button is-danger is-light is-small",
+          data: {turbo_confirm: "Rotate your API token? Anything using the current token, including MCP clients, will stop working until you give it the new one."} do %>
+      <span class="icon"><i class="fa-solid fa-arrows-rotate"></i></span>
+      <span>Rotate token</span>
+    <% end %>
+  </div>
+</section>

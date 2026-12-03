@@ -28,6 +28,34 @@ class UsersTest < ApplicationSystemTestCase
     end
   end
 
+  describe "API token" do
+    setup do
+      @user = create(:user)
+      create(:organization).memberships.create!(user: @user)
+
+      sign_in_as(@user.email, @user.password)
+    end
+
+    test "rotating it" do
+      old_token = @user.token
+
+      visit edit_user_url(@user)
+      assert_no_text old_token
+
+      find("summary", text: "Show token").click
+      assert_selector "#user_api_token", text: old_token
+
+      accept_confirm do
+        click_on "Rotate token"
+      end
+
+      assert_text "API token rotated"
+      find("summary", text: "Show token").click
+      assert_selector "#user_api_token", text: @user.reload.token
+      assert_no_text old_token
+    end
+  end
+
   describe "signup" do
     test "creating a user" do
       @user = build(:user)

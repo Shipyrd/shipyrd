@@ -1,0 +1,85 @@
+<section id="mcp">
+  <h3 class="is-size-4 has-text-weight-medium mb-3">MCP server</h3>
+
+  <p class="mb-4">
+    <small>
+      Connect an AI client such as Claude Code, Cursor, VS Code or Codex to Shipyrd's MCP server
+      to ask what's deployed where, and to lock and unlock destinations, without leaving your editor.
+    </small>
+  </p>
+
+  <div class="field">
+    <label class="label">Server URL</label>
+    <code id="mcp_url"><%= UsersHelper::MCP_URL %></code>
+  </div>
+
+  <div class="notification is-warning is-light">
+    <p class="mb-2"><strong>OAuth is not supported.</strong></p>
+    <p>
+      The MCP server authenticates with your API token above, sent in an
+      <code>Authorization: Bearer &lt;token&gt;</code> header on every request.
+      Your client needs to let you set that header. Clients that can only connect
+      through an OAuth sign-in flow can't connect.
+    </p>
+  </div>
+
+  <p class="mb-4">
+    <small>The copy buttons fill in your API token.</small>
+  </p>
+
+  <h4 class="is-size-5 has-text-weight-medium mb-2">Claude Code</h4>
+
+  <pre id="mcp_claude_code" class="mb-2"><%= mcp_claude_code_command %></pre>
+  <div class="mb-5">
+    <%= render "shared/copy_to_clipboard", text: mcp_claude_code_command(user.token), label: "command", button_class: "is-small" %>
+  </div>
+
+  <h4 class="is-size-5 has-text-weight-medium mb-2">Other clients</h4>
+
+  <p class="mb-2">
+    <small>
+      Cursor's <code>mcp.json</code> looks like this. VS Code, Codex and other clients take the same
+      URL and <code>Authorization</code> header, under their own configuration keys.
+    </small>
+  </p>
+
+  <pre id="mcp_json_config" class="mb-2"><%= mcp_json_config %></pre>
+  <div class="mb-5">
+    <%= render "shared/copy_to_clipboard", text: mcp_json_config(user.token), label: "configuration", button_class: "is-small" %>
+  </div>
+
+  <p class="mb-4">
+    <small>
+      Using the MCP server needs an active subscription on at least one of your organizations;
+      a trial doesn't count. Without one you can still connect, and tools answer with a link to subscribe.
+      If you rotate your token, update the header in each client you've connected.
+    </small>
+  </p>
+
+  <h4 class="is-size-5 has-text-weight-medium mb-2">Tools</h4>
+
+  <table class="table is-fullwidth is-narrow">
+    <tbody>
+      <tr>
+        <td><code>whoami</code></td>
+        <td>Whose Shipyrd account the connection acts as, and your organizations with each one's subscription status and your role.</td>
+      </tr>
+      <tr>
+        <td><code>list_applications</code></td>
+        <td>Every application you can see across your organizations, with each destination's lock and latest deploy.</td>
+      </tr>
+      <tr>
+        <td><code>get_destination</code></td>
+        <td>One destination's lock, latest deploy and commit, branch, and what's on deck.</td>
+      </tr>
+      <tr>
+        <td><code>lock_destination</code></td>
+        <td>Locks a destination in your name. If someone else holds the lock, it says who and changes nothing.</td>
+      </tr>
+      <tr>
+        <td><code>unlock_destination</code></td>
+        <td>Unlocks a destination, whoever holds the lock, as the dashboard does.</td>
+      </tr>
+    </tbody>
+  </table>
+</section>
