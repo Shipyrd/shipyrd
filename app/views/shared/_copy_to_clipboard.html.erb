@@ -1,7 +1,9 @@
 <% label ||= nil %>
 <% button_class ||= nil %>
+<% target ||= nil %>
+<% text ||= nil %>
 
-<button type="button" class="button is-light clipboard <%= button_class %>" data-clipboard-target="<%= target %>">
+<%= tag.button type: "button", class: ["button is-light clipboard", button_class], data: {clipboard_target: target, clipboard_text: text} do %>
   <span class="icon-text">
     <span class="icon">
       <i class="fa-solid fa-copy"></i>
@@ -10,4 +12,4 @@
       Copy <%= label %>
     </span>
   </span>
-</button>
+<% end %>
