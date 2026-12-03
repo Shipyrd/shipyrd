@@ -57,4 +57,26 @@ class ApiTokensControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :not_acceptable
   end
+
+  test "is not available to a request that asks for JSON alongside HTML" do
+    sign_in(@user.email, @user.password)
+
+    with_forgery_protection do
+      assert_no_changes -> { @user.reload.token } do
+        patch api_token_url, headers: {Accept: "application/json, text/html"}
+      end
+    end
+
+    assert_response :not_acceptable
+  end
+
+  private
+
+  def with_forgery_protection
+    original = ActionController::Base.allow_forgery_protection
+    ActionController::Base.allow_forgery_protection = true
+    yield
+  ensure
+    ActionController::Base.allow_forgery_protection = original
+  end
 end

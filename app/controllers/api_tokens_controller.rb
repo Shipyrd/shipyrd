@@ -1,5 +1,6 @@
 class ApiTokensController < ApplicationController
   before_action :require_session
+  before_action :reject_json
 
   def update
     respond_to do |format|
@@ -15,5 +16,9 @@ class ApiTokensController < ApplicationController
 
   def require_session
     head :forbidden if @current_api_user
+  end
+
+  def reject_json
+    head :not_acceptable if json_request?
   end
 end
