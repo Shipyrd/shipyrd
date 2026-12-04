@@ -55,6 +55,25 @@ class ApplicationsControllerTest < ActionDispatch::IntegrationTest
       assert_equal "abc1234", states.first.dig("latest_deploy", "version")
     end
 
+    test "reports whether a destination blocks deploys, and reads a null column as false" do
+      create(:destination, application: @application, name: "unset")
+      create(:destination, application: @application, name: "blocking", block_deploys: true)
+      create(:destination, application: @application, name: "permissive", block_deploys: false)
+
+      get applications_url, headers: {Authorization: "Bearer #{@user.token}", Accept: "application/json"}
+
+      assert_response :ok
+
+      by_name = response.parsed_body.first["destination_states"].index_by { |state| state["name"] }
+
+      # block_deploys is nullable with no default, and Deploy reads it with
+      # block_deploys?, so an unset column has to serialize as false rather than
+      # nil -- a caller must not have to guess what null means.
+      assert_equal false, by_name.dig("unset", "block_deploys")
+      assert_equal true, by_name.dig("blocking", "block_deploys")
+      assert_equal false, by_name.dig("permissive", "block_deploys")
+    end
+
     test "collapses destinations that share a name" do
       create(:destination, application: @application, name: "production")
       create(:destination, application: @application, name: "production")

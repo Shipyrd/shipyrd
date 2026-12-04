@@ -1,4 +1,5 @@
 <% content_for :title, "Settings" %>
+<% turbo_exempts_page_from_cache %>
 
 <h1 class="is-size-3 has-text-weight-bold mb-5">Settings</h1>
 
@@ -17,7 +18,7 @@
   <div class="field">
     <%= form.label :email, class: "label" %>
     <div class="control">
-      <%= form.text_field :email, class: "input" %>
+      <%= tag.input type: "email", id: "user_email", value: @user.email, class: "input is-static", readonly: true %>
     </div>
   </div>
 
@@ -42,4 +43,14 @@
       <%= form.submit "Save settings", class: "button is-primary" %>
     </div>
   </div>
+<% end %>
+
+<hr>
+
+<%= render "users/api_token", user: @user %>
+
+<% unless community_edition? %>
+  <hr>
+
+  <%= render "users/mcp", user: @user %>
 <% end %>

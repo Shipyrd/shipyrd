@@ -22,6 +22,7 @@ Rails.application.routes.draw do
   resources :email_verifications, only: %i[new show create]
   resources :unsubscribes, only: %i[show update]
   resources :users
+  resource :api_token, only: :update
   resources :organizations, only: %i[new create edit update] do
     member do
       post :switch
