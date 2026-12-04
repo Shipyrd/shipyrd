@@ -33,7 +33,7 @@ class UsersController < ApplicationController
   end
 
   def create
-    @user = User.new(user_params)
+    @user = User.new(signup_params)
 
     respond_to do |format|
       if invite_code && @invite_link.blank?
@@ -63,7 +63,7 @@ class UsersController < ApplicationController
     @user = current_user
 
     respond_to do |format|
-      if @user.update(user_params)
+      if @user.update(settings_params)
         format.html { redirect_to edit_user_url(@user), notice: "Settings saved." }
       else
         format.html { render :edit, status: :unprocessable_content }
@@ -104,13 +104,11 @@ class UsersController < ApplicationController
     @user = current_organization.users.find(params.expect(:id))
   end
 
-  def user_params
-    params.expect(
-      user: %i[organization_name
-               email
-               name
-               password
-               weekly_deploy_summary]
-    )
+  def settings_params
+    params.expect(user: %i[name weekly_deploy_summary])
+  end
+
+  def signup_params
+    params.expect(user: %i[organization_name email name password])
   end
 end
