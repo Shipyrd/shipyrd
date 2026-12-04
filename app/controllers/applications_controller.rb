@@ -1,5 +1,6 @@
 class ApplicationsController < ApplicationController
   skip_before_action :check_email_verification, only: %i[index new create]
+  before_action -> { params.expect(:organization_id) }, only: :create, if: -> { @current_api_user }
   before_action :set_application_in_its_organization, only: :setup
   before_action :check_payment_required, unless: -> { request.format.json? }
   before_action :set_application, only: %i[show edit update destroy move_up move_down]
@@ -26,8 +27,6 @@ class ApplicationsController < ApplicationController
   def edit; end
 
   def create
-    return render_organization_required if organization_required?
-
     @application = current_organization.applications.new(application_params)
     @application.destinations.each { |destination| destination.name = Destination.name_from_api(destination.name) } if json_request?
 
@@ -79,17 +78,6 @@ class ApplicationsController < ApplicationController
   end
 
   private
-
-  def organization_required?
-    @current_api_user.present? && params[:organization_id].blank? && current_user.organizations.many?
-  end
-
-  def render_organization_required
-    render json: {
-      error: "You belong to more than one organization. Pass organization_id.",
-      organizations: organization_choices(current_user.organizations.order(:name))
-    }, status: :unprocessable_content
-  end
 
   def check_payment_required
     redirect_to billing_setup_path if current_organization.payment_required?

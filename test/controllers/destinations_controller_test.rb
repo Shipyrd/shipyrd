@@ -325,32 +325,74 @@ class DestinationsControllerTest < ActionDispatch::IntegrationTest
       assert_response :not_found
     end
 
-    test "404s for another organization's application" do
+    test "404s for another organization's application, by slug or id" do
       other = create(:application)
 
       assert_no_difference("Destination.count") do
         create_destination(other.slug, name: "staging")
-      end
+        assert_response :not_found
 
-      assert_response :not_found
+        create_destination(other.id, name: "staging")
+        assert_response :not_found
+      end
     end
 
-    test "asks for organization_id when the slug is in several of the user's organizations" do
+    test "goes on the application's own organization, whichever of the user's organizations that is" do
+      other = create(:application)
+      other.organization.memberships.create(user: @user)
+
+      create_destination(other.id, name: "staging")
+
+      assert_response :created
+      assert_equal ["staging"], other.destinations.pluck(:name)
+    end
+
+    test "asks which application when the slug is in several of the user's organizations" do
       twin = create(:application, slug: @application.slug)
       twin.organization.memberships.create(user: @user)
 
-      create_destination(@application.slug, name: "staging")
+      assert_no_difference("Destination.count") do
+        create_destination(@application.slug, name: "staging")
+      end
 
       assert_response :unprocessable_content
       assert_equal 2, response.parsed_body["organizations"].size
+    end
+
+    test "organization_id cannot reach an organization the user does not belong to" do
+      other = create(:application, slug: @application.slug)
+
+      assert_no_difference("Destination.count") do
+        create_destination(@application.slug, name: "staging", organization_id: other.organization_id)
+        assert_response :not_found
+
+        create_destination(other.id, name: "staging", organization_id: other.organization_id)
+        assert_response :not_found
+      end
+    end
+
+    test "an application's deploy token cannot create a destination" do
+      assert_no_difference("Destination.count") do
+        create_destination(@application.slug, name: "staging", token: @application.token)
+      end
+
+      assert_response :unauthorized
+    end
+
+    test "no token cannot create a destination" do
+      assert_no_difference("Destination.count") do
+        post application_destinations_path(@application.slug, format: :json), params: {destination: {name: "staging"}}
+      end
+
+      assert_response :unauthorized
     end
   end
 
   private
 
-  def create_destination(application, **destination)
+  def create_destination(application, organization_id: nil, token: @user.token, **destination)
     post application_destinations_path(application, format: :json),
-      params: {destination: destination},
-      headers: auth_headers(@user.token)
+      params: {destination: destination, organization_id: organization_id}.compact,
+      headers: auth_headers(token)
   end
 end

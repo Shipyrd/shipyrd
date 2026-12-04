@@ -124,10 +124,6 @@ class ApplicationController < ActionController::Base
     request.format.json?
   end
 
-  def organization_choices(organizations)
-    organizations.map { |organization| {id: organization.id, name: organization.name} }
-  end
-
   def render_validation_errors(record, **details)
     render json: {error: record.errors.full_messages.to_sentence, errors: record.errors, **details}, status: :unprocessable_content
   end

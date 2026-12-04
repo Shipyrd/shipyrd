@@ -134,9 +134,10 @@ class ApplicationsControllerTest < ActionDispatch::IntegrationTest
       assert_equal @user.display_name, by_name["staging"]["locked_by"]
     end
 
-    test "creates an application in the user's only organization, with its destinations and setup link" do
+    test "creates an application in the organization named by organization_id, with its destinations and setup link" do
       assert_difference("@organization.applications.count") do
         post applications_url(format: :json), params: {
+          organization_id: @organization.id,
           application: {name: "Billing", destinations_attributes: [{name: "production", branch: "main"}, {name: "staging"}]}
         }, headers: auth_headers(@user.token)
       end
@@ -154,27 +155,30 @@ class ApplicationsControllerTest < ActionDispatch::IntegrationTest
 
     test "a destination named default, or blank, is created as the blank-named one" do
       post applications_url(format: :json), params: {
-        application: {name: "Billing", destinations_attributes: [{name: "default"}]}
+        organization_id: @organization.id, application: {name: "Billing", destinations_attributes: [{name: "default"}]}
       }, headers: auth_headers(@user.token)
 
       assert_response :created
       assert_nil Application.find(response.parsed_body["id"]).destinations.sole.name
     end
 
-    test "creating an application asks for organization_id when the user has several" do
-      other = create(:organization, name: "Another")
-      other.users << @user
-
+    test "creating an application requires organization_id, even for a user in one organization" do
       assert_no_difference("Application.count") do
         post applications_url(format: :json), params: {application: {name: "Billing"}}, headers: auth_headers(@user.token)
       end
 
-      assert_response :unprocessable_content
-      assert_match "Pass organization_id", response.parsed_body["error"]
-      assert_equal [other.id, @organization.id].sort, response.parsed_body["organizations"].pluck("id").sort
+      assert_response :bad_request
     end
 
-    test "creates an application in the organization named by organization_id" do
+    test "an application's deploy token cannot create an application" do
+      assert_no_difference("Application.count") do
+        post applications_url(format: :json), params: {application: {name: "Billing"}}, headers: auth_headers(@application.token)
+      end
+
+      assert_response :unauthorized
+    end
+
+    test "creates an application in another of the user's organizations" do
       other = create(:organization, name: "Another")
       other.users << @user
 
@@ -186,14 +190,18 @@ class ApplicationsControllerTest < ActionDispatch::IntegrationTest
     end
 
     test "creating an application in someone else's organization is not found" do
-      post applications_url(format: :json), params: {organization_id: create(:organization).id, application: {name: "Billing"}},
-        headers: auth_headers(@user.token)
+      other = create(:organization)
+
+      assert_no_difference("Application.count") do
+        post applications_url(format: :json), params: {organization_id: other.id, application: {name: "Billing"}},
+          headers: auth_headers(@user.token)
+      end
 
       assert_response :not_found
     end
 
     test "a taken slug is reported with a sentence and the errors" do
-      post applications_url(format: :json), params: {application: {name: "Billing", slug: @application.slug}},
+      post applications_url(format: :json), params: {organization_id: @organization.id, application: {name: "Billing", slug: @application.slug}},
         headers: auth_headers(@user.token)
 
       assert_response :unprocessable_content

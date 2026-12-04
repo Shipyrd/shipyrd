@@ -16,10 +16,9 @@ class DestinationsController < ApplicationController
         @destination = @application.destinations.new(params.expect(destination: %i[name branch url]))
         @destination.name = Destination.name_from_api(@destination.name)
 
-        if @destination.default? && default_exists?
-          @destination.errors.add(:name, :taken)
-          render_validation_errors(@destination, destinations: destination_display_names)
-        elsif @destination.save
+        @destination.errors.add(:name, :taken) if @destination.default? && default_exists?
+
+        if @destination.errors.empty? && @destination.save
           render :show, status: :created
         else
           render_validation_errors(@destination, destinations: destination_display_names)
@@ -122,7 +121,7 @@ class DestinationsController < ApplicationController
 
       render json: {
         error: "More than one of your organizations has an application with the slug #{identifier.inspect}. Pass organization_id.",
-        organizations: organization_choices(organizations)
+        organizations: organizations.map { |organization| {id: organization.id, name: organization.name} }
       }, status: :unprocessable_content
       return
     end
