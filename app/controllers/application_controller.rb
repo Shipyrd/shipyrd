@@ -31,7 +31,11 @@ class ApplicationController < ActionController::Base
   def current_organization
     return nil unless current_user
 
-    @current_organization ||= requested_organization || session_organization
+    @current_organization ||= if @current_api_user
+                                current_user.organizations.find(params.expect(:organization_id))
+                              else
+                                requested_organization || session_organization
+                              end
   end
 
   def requested_organization
@@ -67,8 +71,8 @@ class ApplicationController < ActionController::Base
   end
 
   def check_email_verification
+    return if json_request? || @current_api_user
     return unless email_requires_verification?
-    return if json_request?
     return if current_user.verification_grace_period?
 
     redirect_to new_email_verification_path

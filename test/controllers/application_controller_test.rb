@@ -103,11 +103,23 @@ class ApplicationControllerTest < ActionDispatch::IntegrationTest
       other_application = create(:application, organization: other_organization)
 
       # Try to access the other user's application with our user's token
-      get application_url(other_application), headers: {Authorization: "Bearer #{@user.token}", Accept: "application/json"}
+      get application_url(other_application, organization_id: @organization.id),
+        headers: {Authorization: "Bearer #{@user.token}", Accept: "application/json"}
 
       assert_response :not_found
       response_data = response.parsed_body
       assert_equal "Not found", response_data["error"]
+    end
+
+    test "an API request that needs the organization requires organization_id" do
+      application = create(:application, organization: @organization)
+
+      get application_url(application), headers: {Authorization: "Bearer #{@user.token}", Accept: "application/json"}
+      assert_response :bad_request
+
+      get application_url(application, organization_id: @organization.id),
+        headers: {Authorization: "Bearer #{@user.token}", Accept: "application/json"}
+      assert_response :ok
     end
   end
 

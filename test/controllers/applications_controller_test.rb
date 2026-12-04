@@ -197,7 +197,7 @@ class ApplicationsControllerTest < ActionDispatch::IntegrationTest
     test "updating with a taken slug is reported by attribute" do
       other = create(:application, organization: @organization)
 
-      patch application_url(other, format: :json), params: {application: {slug: @application.slug}},
+      patch application_url(other, format: :json), params: {organization_id: @organization.id, application: {slug: @application.slug}},
         headers: auth_headers(@user.token)
 
       assert_response :unprocessable_content
