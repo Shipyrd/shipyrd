@@ -18,7 +18,7 @@
   <div class="field">
     <%= form.label :email, class: "label" %>
     <div class="control">
-      <%= form.text_field :email, class: "input" %>
+      <%= tag.input type: "email", id: "user_email", value: @user.email, class: "input is-static", readonly: true %>
     </div>
   </div>
 

@@ -221,8 +221,43 @@ class UsersControllerTest < ActionDispatch::IntegrationTest
       end
 
       test "should update current user" do
-        patch user_url(@user), params: {user: {email: @user.email, name: @user.name, password: "secretsecret"}}
+        patch user_url(@user), params: {user: {name: "Renamed"}}
+
         assert_redirected_to edit_user_url(@user)
+        assert_equal "Renamed", @user.reload.name
+      end
+
+      test "settings show your email but cannot change it" do
+        get edit_user_url(@user)
+
+        assert_select "input#user_email[readonly][value=?]", @user.email
+        assert_select "input[name='user[email]']", count: 0
+
+        patch user_url(@user), params: {user: {name: "Renamed", email: "new@example.com"}}
+
+        assert_redirected_to edit_user_url(@user)
+        assert_equal "Renamed", @user.reload.name
+        assert_not_equal "new@example.com", @user.email
+      end
+
+      test "settings cannot change your password" do
+        patch user_url(@user), params: {user: {password: "anotherpassword"}}
+
+        assert @user.reload.authenticate("secretsecret")
+        assert_not @user.authenticate("anotherpassword")
+      end
+
+      test "an API token cannot change the email or password" do
+        email = @user.email
+
+        patch user_url(@user, format: :json),
+          params: {user: {email: "attacker@example.com", password: "attackerpassword"}},
+          headers: auth_headers(@user.token)
+
+        @user.reload
+        assert_equal email, @user.email
+        assert @user.authenticate("secretsecret")
+        assert_not @user.authenticate("attackerpassword")
       end
 
       test "should toggle weekly deploy summary off" do
