@@ -27,8 +27,7 @@ class ApplicationsController < ApplicationController
   def edit; end
 
   def create
-    @application = current_organization.applications.new(application_params)
-    @application.destinations.each { |destination| destination.name = Destination.name_from_api(destination.name) } if json_request?
+    @application = current_organization.applications.new(params.expect(application: %i[name slug repository_url]))
 
     respond_to do |format|
       if @application.save

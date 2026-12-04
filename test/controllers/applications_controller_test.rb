@@ -134,11 +134,10 @@ class ApplicationsControllerTest < ActionDispatch::IntegrationTest
       assert_equal @user.display_name, by_name["staging"]["locked_by"]
     end
 
-    test "creates an application in the organization named by organization_id, with its destinations and setup link" do
+    test "creates an application in the organization named by organization_id, with its setup link" do
       assert_difference("@organization.applications.count") do
         post applications_url(format: :json), params: {
-          organization_id: @organization.id,
-          application: {name: "Billing", destinations_attributes: [{name: "production", branch: "main"}, {name: "staging"}]}
+          organization_id: @organization.id, application: {name: "Billing", repository_url: "https://github.com/acme/billing"}
         }, headers: auth_headers(@user.token)
       end
 
@@ -147,19 +146,19 @@ class ApplicationsControllerTest < ActionDispatch::IntegrationTest
       body = response.parsed_body
       application = Application.find(body["id"])
       assert_equal "billing", body["slug"]
+      assert_equal "https://github.com/acme/billing", body["repository_url"]
       assert_equal @organization.id, body.dig("organization", "id")
-      assert_equal %w[production staging], body["destinations"].sort
+      assert_equal [], body["destinations"]
       assert_equal setup_application_url(application), body["setup_url"]
       assert_not body.key?("token")
     end
 
-    test "a destination named default, or blank, is created as the blank-named one" do
-      post applications_url(format: :json), params: {
-        organization_id: @organization.id, application: {name: "Billing", destinations_attributes: [{name: "default"}]}
-      }, headers: auth_headers(@user.token)
-
-      assert_response :created
-      assert_nil Application.find(response.parsed_body["id"]).destinations.sole.name
+    test "creating an application does not create destinations" do
+      assert_no_difference("Destination.count") do
+        post applications_url(format: :json), params: {
+          organization_id: @organization.id, application: {name: "Billing", destinations_attributes: [{name: "production"}]}
+        }, headers: auth_headers(@user.token)
+      end
     end
 
     test "creating an application requires organization_id, even for a user in one organization" do
