@@ -22,16 +22,14 @@ class WeeklyDeploySummaryJob < ApplicationJob
   private
 
   def recent_activity?(organization, period_end)
-    Deploy.joins(:application)
+    Deploy.completed.joins(:application)
       .where(applications: {organization_id: organization.id})
-      .where(status: "post-deploy")
       .exists?(created_at: 30.days.until(period_end)..period_end)
   end
 
   def completed_deploys(organization, period_start, period_end)
-    Deploy.joins(:application)
+    Deploy.completed.joins(:application)
       .where(applications: {organization_id: organization.id})
-      .where(status: "post-deploy")
       .where(created_at: period_start..period_end)
       .order(created_at: :desc)
   end

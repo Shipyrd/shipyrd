@@ -3,6 +3,16 @@ require "test_helper"
 class DeployTest < ActiveSupport::TestCase
   let(:application) { create(:application) }
 
+  describe ".completed" do
+    it "finds the deploys a post-deploy hook reported finished" do
+      finished = create(:deploy, application: application, status: "post-deploy")
+      create(:deploy, application: application, status: "pre-deploy")
+      create(:deploy, application: application, status: "failed")
+
+      assert_equal [finished], application.deploys.completed
+    end
+  end
+
   describe "set_service_name" do
     it "split service_version" do
       assert_equal "app", create(:deploy, service_version: "app@123", application: application).service
@@ -62,6 +72,29 @@ class DeployTest < ActiveSupport::TestCase
       )
 
       assert_equal "#{application.repository_url}/compare/previous-sha...current-sha", deploy.compare_url
+    end
+
+    it "compares against the deploy before it, not a later one" do
+      application.update!(repository_url: "https://github.com/nickhammond/shipyrd")
+
+      attributes = {application: application, command: :deploy, status: "post-deploy"}
+      create(:deploy, **attributes, version: "oldest-sha", recorded_at: 3.minutes.ago)
+      middle = create(:deploy, **attributes, version: "middle-sha", recorded_at: 2.minutes.ago)
+      create(:deploy, **attributes, version: "newest-sha", recorded_at: 1.minute.ago)
+
+      assert_equal "#{application.repository_url}/compare/oldest-sha...middle-sha", middle.compare_url
+    end
+
+    it "compares against a predecessor recorded in the same second" do
+      application.update!(repository_url: "https://github.com/nickhammond/shipyrd")
+
+      attributes = {application: application, command: :deploy, status: "post-deploy"}
+      shared = 2.minutes.ago.change(usec: 0)
+      create(:deploy, **attributes, version: "oldest-sha", recorded_at: 5.minutes.ago)
+      create(:deploy, **attributes, version: "tied-sha", recorded_at: shared)
+      later = create(:deploy, **attributes, version: "later-sha", recorded_at: shared)
+
+      assert_equal "#{application.repository_url}/compare/tied-sha...later-sha", later.compare_url
     end
 
     it "renders nil if not github or gitlab" do

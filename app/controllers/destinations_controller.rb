@@ -1,5 +1,7 @@
 class DestinationsController < ApplicationController
-  DEFAULT_DEPLOYS_LIMIT = 30
+  DEFAULT_PER_PAGE = 30
+  MAX_PER_PAGE = 100
+  RECENT_EVENTS = 120
 
   before_action :set_application
   before_action :set_destination, except: :create
@@ -28,14 +30,13 @@ class DestinationsController < ApplicationController
 
   # GET /destinations/1/deploys
   def deploys
-    recent_deploys = @application.deploys
-      .where(destination: @destination.name, command: :deploy)
-      .order(recorded_at: :desc)
-      .limit(120)
-
-    @grouped_deploys = recent_deploys.chunk_while do |a, b|
-      a.version == b.version
-    end.first(deploys_limit)
+    respond_to do |format|
+      format.html { @grouped_deploys = grouped_deploys }
+      format.json do
+        @deploys = completed_deploys
+        paginate_deploys
+      end
+    end
   end
 
   # PATCH/PUT /destinations/1 or /destinations/1.json
@@ -90,10 +91,57 @@ class DestinationsController < ApplicationController
 
   private
 
-  def deploys_limit
-    limit = params[:limit].to_i
+  def grouped_deploys
+    destination_events
+      .limit(RECENT_EVENTS)
+      .chunk_while { |newer, older| newer.version == older.version }
+      .first(DEFAULT_PER_PAGE)
+  end
 
-    limit.positive? ? limit.clamp(1, DEFAULT_DEPLOYS_LIMIT) : DEFAULT_DEPLOYS_LIMIT
+  def completed_deploys
+    destination_events.completed.offset((page - 1) * per_page).limit(per_page).to_a
+  end
+
+  def destination_events
+    @application.deploys
+      .where(destination: @destination.name, command: :deploy)
+      .order(recorded_at: :desc, id: :desc)
+  end
+
+  def page
+    @page ||= [params[:page].to_i, 1].max
+  end
+
+  def per_page
+    @per_page ||= begin
+      requested = params[:per_page].to_i
+      requested.positive? ? requested.clamp(1, MAX_PER_PAGE) : DEFAULT_PER_PAGE
+    end
+  end
+
+  # Which pages exist travels in the Link header rather than the body, so the
+  # body stays a plain list of deploys.
+  def paginate_deploys
+    last_page = [(destination_events.completed.count.to_f / per_page).ceil, 1].max
+    links = []
+    links << page_link(page - 1, "prev") if page > 1
+    links << page_link(page + 1, "next") if page < last_page
+    links << page_link(last_page, "last") if page < last_page
+    links << page_link(1, "first") if page > 1
+
+    response.headers["Link"] = links.join(", ") if links.any?
+  end
+
+  # organization_id has to travel with the link: without it a slug that several
+  # of the caller's organizations share stops resolving, and following the link
+  # would answer 422 after the first request succeeded.
+  def page_link(number, rel)
+    url = deploys_application_destination_url(
+      params[:application_id], params[:id], format: :json, page: number, per_page: per_page,
+      organization_id: params[:organization_id].presence
+    )
+
+    %(<#{url}>; rel="#{rel}")
   end
 
   def set_application
