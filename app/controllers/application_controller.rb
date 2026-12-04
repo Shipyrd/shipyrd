@@ -4,7 +4,7 @@ class ApplicationController < ActionController::Base
   before_action :set_current_request_ip
   before_action :authenticate
   before_action :check_email_verification
-  skip_before_action :verify_authenticity_token, if: :json_request?
+  skip_forgery_protection if: -> { request.authorization.present? }
   rescue_from ActiveRecord::RecordNotFound, with: :handle_not_found
 
   helper_method :current_user, :current_organization, :require_admin, :current_admin?, :community_edition?,
