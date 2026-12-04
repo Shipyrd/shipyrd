@@ -2,12 +2,32 @@ class DestinationsController < ApplicationController
   DEFAULT_DEPLOYS_LIMIT = 30
 
   before_action :set_application
-  before_action :set_destination
+  before_action :set_destination, except: :create
 
   # GET /destinations/1
   def show; end
   # GET /destinations/1/edit
   def edit; end
+
+  # POST /applications/1/destinations.json
+  def create
+    respond_to do |format|
+      format.json do
+        attributes = params.expect(destination: %i[name branch url])
+        attributes[:name] = api_destination_name(attributes[:name])
+
+        if name_taken?(attributes[:name])
+          render json: {
+            error: "#{@application.display_name} already has a destination named #{attributes[:name] || "default"}.",
+            destinations: destination_display_names
+          }, status: :unprocessable_content
+        else
+          @destination = @application.destinations.create!(attributes)
+          render :show, status: :created
+        end
+      end
+    end
+  end
 
   # GET /destinations/1/deploys
   def deploys
@@ -103,7 +123,7 @@ class DestinationsController < ApplicationController
 
       render json: {
         error: "More than one of your organizations has an application with the slug #{identifier.inspect}. Pass organization_id.",
-        organizations: organizations.map { |organization| {id: organization.id, name: organization.name} }
+        organizations: organization_choices(organizations)
       }, status: :unprocessable_content
       return
     end
@@ -114,13 +134,12 @@ class DestinationsController < ApplicationController
   def set_destination
     @destination = if request.format.json?
                      # API usage - treat 'id' parameter as destination name
-                     id = params[:id] == "default" ? nil : params[:id]
-                     destination = @application.destinations.find_by(name: id)
+                     destination = @application.destinations.find_by(name: api_destination_name(params[:id]))
 
                      unless destination
                        render json: {
                          error: "Not found",
-                         destinations: @application.destinations.order(:name).map(&:display_name)
+                         destinations: destination_display_names
                        }, status: :not_found
                      end
 
@@ -129,6 +148,18 @@ class DestinationsController < ApplicationController
                      # Web usage - treat 'id' parameter as actual ID
                      @application.destinations.find(params.expect(:id))
                    end
+  end
+
+  def api_destination_name(name)
+    name.blank? || name == "default" ? nil : name
+  end
+
+  def name_taken?(name)
+    @application.destinations.exists?(name: name.nil? ? [nil, ""] : name)
+  end
+
+  def destination_display_names
+    @application.destinations.order(:name).map(&:display_name)
   end
 
   # Only allow a list of trusted parameters through.

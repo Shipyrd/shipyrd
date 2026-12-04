@@ -1,5 +1,6 @@
 json.extract! application, :id, :name, :slug, :repository_url, :created_at, :updated_at
 json.display_name application.display_name
+json.setup_url setup_application_url(application)
 
 json.organization do
   json.extract! application.organization, :id, :name

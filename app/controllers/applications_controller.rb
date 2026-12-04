@@ -25,6 +25,8 @@ class ApplicationsController < ApplicationController
   def edit; end
 
   def create
+    return render_organization_required if organization_required?
+
     @application = current_organization.applications.new(application_params)
 
     respond_to do |format|
@@ -33,7 +35,7 @@ class ApplicationsController < ApplicationController
         format.json { render :show, status: :created, location: @application }
       else
         format.html { render :new, status: :unprocessable_content }
-        format.json { render json: @application.errors, status: :unprocessable_content }
+        format.json { render_validation_errors(@application) }
       end
     end
   end
@@ -49,7 +51,7 @@ class ApplicationsController < ApplicationController
         format.json { render :show, status: :ok, location: @application }
       else
         format.html { render :edit, status: :unprocessable_content }
-        format.json { render json: @application.errors, status: :unprocessable_content }
+        format.json { render_validation_errors(@application) }
       end
     end
   end
@@ -75,6 +77,17 @@ class ApplicationsController < ApplicationController
   end
 
   private
+
+  def organization_required?
+    @current_api_user.present? && params[:organization_id].blank? && current_user.organizations.many?
+  end
+
+  def render_organization_required
+    render json: {
+      error: "You belong to more than one organization. Pass organization_id.",
+      organizations: organization_choices(current_user.organizations.order(:name))
+    }, status: :unprocessable_content
+  end
 
   def check_payment_required
     redirect_to billing_setup_path if current_organization.payment_required?

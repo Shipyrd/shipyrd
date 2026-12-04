@@ -260,4 +260,92 @@ class DestinationsControllerTest < ActionDispatch::IntegrationTest
       assert_equal "default", response.parsed_body["display_name"]
     end
   end
+
+  describe "creating a destination via API" do
+    setup do
+      @user = create(:user)
+      @organization.memberships.create(user: @user)
+    end
+
+    test "creates a destination on the application named by its slug" do
+      assert_difference("@application.destinations.count") do
+        create_destination(@application.slug, name: "staging", branch: "develop")
+      end
+
+      assert_response :created
+      assert_equal "staging", response.parsed_body["name"]
+      assert_equal "develop", response.parsed_body["branch"]
+      assert_not response.parsed_body["locked"]
+    end
+
+    test "finds the application by its id too" do
+      create_destination(@application.id, name: "staging")
+
+      assert_response :created
+      assert_equal "staging", @application.destinations.order(:id).last.name
+    end
+
+    test "default creates the destination with a blank name" do
+      create_destination(@application.slug, name: "default")
+
+      assert_response :created
+      assert_equal "default", response.parsed_body["display_name"]
+      assert @application.destinations.order(:id).last.default?
+    end
+
+    test "refuses a name the application already has, listing its destinations" do
+      assert_no_difference("Destination.count") do
+        create_destination(@application.slug, name: "production")
+      end
+
+      assert_response :unprocessable_content
+      assert_equal "#{@application.display_name} already has a destination named production.", response.parsed_body["error"]
+      assert_equal ["production"], response.parsed_body["destinations"]
+    end
+
+    test "refuses a second default destination" do
+      create(:destination, application: @application, name: "")
+
+      assert_no_difference("Destination.count") do
+        create_destination(@application.slug, name: "default")
+      end
+
+      assert_response :unprocessable_content
+      assert_match "named default", response.parsed_body["error"]
+    end
+
+    test "404s for an unknown application" do
+      create_destination("nope", name: "staging")
+
+      assert_response :not_found
+    end
+
+    test "404s for another organization's application" do
+      other = create(:application)
+
+      assert_no_difference("Destination.count") do
+        create_destination(other.slug, name: "staging")
+      end
+
+      assert_response :not_found
+    end
+
+    test "asks for organization_id when the slug is in several of the user's organizations" do
+      twin = create(:application, slug: @application.slug)
+      twin.organization.memberships.create(user: @user)
+
+      create_destination(@application.slug, name: "staging")
+
+      assert_response :unprocessable_content
+      assert_equal 2, response.parsed_body["organizations"].size
+    end
+  end
+
+  private
+
+  def create_destination(application, **destination)
+    post application_destinations_path(application, format: :json),
+      params: {destination: destination},
+      headers: auth_headers(@user.token)
+  end
 end

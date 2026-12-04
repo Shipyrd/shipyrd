@@ -133,6 +133,74 @@ class ApplicationsControllerTest < ActionDispatch::IntegrationTest
       assert by_name["staging"]["locked"]
       assert_equal @user.display_name, by_name["staging"]["locked_by"]
     end
+
+    test "creates an application in the user's only organization, with its destinations and setup link" do
+      assert_difference("@organization.applications.count") do
+        post applications_url(format: :json), params: {
+          application: {name: "Billing", destinations_attributes: [{name: "production", branch: "main"}, {name: "staging"}]}
+        }, headers: auth_headers(@user.token)
+      end
+
+      assert_response :created
+
+      body = response.parsed_body
+      application = Application.find(body["id"])
+      assert_equal "billing", body["slug"]
+      assert_equal @organization.id, body.dig("organization", "id")
+      assert_equal %w[production staging], body["destinations"].sort
+      assert_equal setup_application_url(application), body["setup_url"]
+      assert_not body.key?("token")
+    end
+
+    test "creating an application asks for organization_id when the user has several" do
+      other = create(:organization, name: "Another")
+      other.users << @user
+
+      assert_no_difference("Application.count") do
+        post applications_url(format: :json), params: {application: {name: "Billing"}}, headers: auth_headers(@user.token)
+      end
+
+      assert_response :unprocessable_content
+      assert_match "Pass organization_id", response.parsed_body["error"]
+      assert_equal [other.id, @organization.id].sort, response.parsed_body["organizations"].pluck("id").sort
+    end
+
+    test "creates an application in the organization named by organization_id" do
+      other = create(:organization, name: "Another")
+      other.users << @user
+
+      post applications_url(format: :json), params: {organization_id: other.id, application: {name: "Billing"}},
+        headers: auth_headers(@user.token)
+
+      assert_response :created
+      assert_equal other.id, response.parsed_body.dig("organization", "id")
+    end
+
+    test "creating an application in someone else's organization is not found" do
+      post applications_url(format: :json), params: {organization_id: create(:organization).id, application: {name: "Billing"}},
+        headers: auth_headers(@user.token)
+
+      assert_response :not_found
+    end
+
+    test "a taken slug is reported with a sentence and the errors" do
+      post applications_url(format: :json), params: {application: {name: "Billing", slug: @application.slug}},
+        headers: auth_headers(@user.token)
+
+      assert_response :unprocessable_content
+      assert_equal "Slug has already been taken", response.parsed_body["error"]
+      assert_equal ["has already been taken"], response.parsed_body.dig("errors", "slug")
+    end
+
+    test "updating with a taken slug is reported with a sentence and the errors" do
+      other = create(:application, organization: @organization)
+
+      patch application_url(other, format: :json), params: {application: {slug: @application.slug}},
+        headers: auth_headers(@user.token)
+
+      assert_response :unprocessable_content
+      assert_equal "Slug has already been taken", response.parsed_body["error"]
+    end
   end
 
   describe "authenticated" do

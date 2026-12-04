@@ -123,4 +123,12 @@ class ApplicationController < ActionController::Base
   def json_request?
     request.format.json?
   end
+
+  def organization_choices(organizations)
+    organizations.map { |organization| {id: organization.id, name: organization.name} }
+  end
+
+  def render_validation_errors(record)
+    render json: {error: record.errors.full_messages.to_sentence, errors: record.errors}, status: :unprocessable_content
+  end
 end
