@@ -25,7 +25,7 @@ class ApplicationsController < ApplicationController
   def edit; end
 
   def create
-    @application = current_organization.applications.new(application_params)
+    @application = current_organization.applications.new(api_params)
 
     respond_to do |format|
       if @application.save
@@ -51,6 +51,14 @@ class ApplicationsController < ApplicationController
         format.html { render :edit, status: :unprocessable_content }
         format.json { render json: @application.errors, status: :unprocessable_content }
       end
+    end
+  rescue ActiveRecord::RecordNotUnique
+    @application.destinations.reset
+    @application.errors.add(:destinations, :taken)
+
+    respond_to do |format|
+      format.html { render :edit, status: :unprocessable_content }
+      format.json { render json: @application.errors, status: :unprocessable_content }
     end
   end
 
@@ -82,6 +90,10 @@ class ApplicationsController < ApplicationController
 
   def set_application
     @application = current_organization.applications.find(params.expect(:id))
+  end
+
+  def api_params
+    params.expect(application: %i[name slug repository_url])
   end
 
   # Only allow a list of trusted parameters through.

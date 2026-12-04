@@ -74,19 +74,6 @@ class ApplicationsControllerTest < ActionDispatch::IntegrationTest
       assert_equal false, by_name.dig("permissive", "block_deploys")
     end
 
-    test "collapses destinations that share a name" do
-      create(:destination, application: @application, name: "production")
-      create(:destination, application: @application, name: "production")
-
-      get applications_url, headers: {Authorization: "Bearer #{@user.token}", Accept: "application/json"}
-
-      assert_response :ok
-
-      first_item = response.parsed_body.first
-      assert_equal ["production"], first_item["destination_states"].pluck("name")
-      assert_equal ["production"], first_item["destinations"]
-    end
-
     test "lists the applications of every organization the user belongs to, with their organization" do
       other = create(:organization, name: "Side project")
       other.users << @user
@@ -133,6 +120,101 @@ class ApplicationsControllerTest < ActionDispatch::IntegrationTest
       assert by_name["staging"]["locked"]
       assert_equal @user.display_name, by_name["staging"]["locked_by"]
     end
+
+    test "creates an application in the organization named by organization_id, with its setup link" do
+      assert_difference("@organization.applications.count") do
+        post applications_url(format: :json), params: {
+          organization_id: @organization.id, application: {name: "Billing", repository_url: "https://github.com/acme/billing"}
+        }, headers: auth_headers(@user.token)
+      end
+
+      assert_response :created
+
+      body = response.parsed_body
+      application = Application.find(body["id"])
+      assert_equal "billing", body["slug"]
+      assert_equal "https://github.com/acme/billing", body["repository_url"]
+      assert_equal @organization.id, body.dig("organization", "id")
+      assert_equal [], body["destinations"]
+      assert_equal setup_application_url(application, organization_id: @organization.id), body["setup_url"]
+      assert_not body.key?("token")
+    end
+
+    test "creating an application does not create destinations" do
+      assert_no_difference("Destination.count") do
+        post applications_url(format: :json), params: {
+          organization_id: @organization.id, application: {name: "Billing", destinations_attributes: [{name: "production"}]}
+        }, headers: auth_headers(@user.token)
+      end
+    end
+
+    test "creating an application requires organization_id, even for a user in one organization" do
+      assert_no_difference("Application.count") do
+        post applications_url(format: :json), params: {application: {name: "Billing"}}, headers: auth_headers(@user.token)
+      end
+
+      assert_response :bad_request
+    end
+
+    test "an application's deploy token cannot create an application" do
+      assert_no_difference("Application.count") do
+        post applications_url(format: :json), params: {application: {name: "Billing"}}, headers: auth_headers(@application.token)
+      end
+
+      assert_response :unauthorized
+    end
+
+    test "creates an application in another of the user's organizations" do
+      other = create(:organization, name: "Another")
+      other.users << @user
+
+      post applications_url(format: :json), params: {organization_id: other.id, application: {name: "Billing"}},
+        headers: auth_headers(@user.token)
+
+      assert_response :created
+      assert_equal other.id, response.parsed_body.dig("organization", "id")
+    end
+
+    test "creating an application in someone else's organization is not found" do
+      other = create(:organization)
+
+      assert_no_difference("Application.count") do
+        post applications_url(format: :json), params: {organization_id: other.id, application: {name: "Billing"}},
+          headers: auth_headers(@user.token)
+      end
+
+      assert_response :not_found
+    end
+
+    test "a taken slug is reported by attribute" do
+      post applications_url(format: :json), params: {organization_id: @organization.id, application: {name: "Billing", slug: @application.slug}},
+        headers: auth_headers(@user.token)
+
+      assert_response :unprocessable_content
+      assert_equal({"slug" => ["has already been taken"]}, response.parsed_body)
+    end
+
+    test "updating with a taken slug is reported by attribute" do
+      other = create(:application, organization: @organization)
+
+      patch application_url(other, format: :json), params: {organization_id: @organization.id, application: {slug: @application.slug}},
+        headers: auth_headers(@user.token)
+
+      assert_response :unprocessable_content
+      assert_equal({"slug" => ["has already been taken"]}, response.parsed_body)
+    end
+
+    test "updating with the same new destination name twice is a 422" do
+      assert_no_difference("Destination.count") do
+        patch application_url(@application, format: :json), params: {
+          organization_id: @organization.id,
+          application: {destinations_attributes: {"0" => {name: "qa"}, "1" => {name: "qa"}}}
+        }, headers: auth_headers(@user.token)
+      end
+
+      assert_response :unprocessable_content
+      assert_equal({"destinations" => ["has already been taken"]}, response.parsed_body)
+    end
   end
 
   describe "authenticated" do
@@ -154,6 +236,25 @@ class ApplicationsControllerTest < ActionDispatch::IntegrationTest
       get applications_url
 
       assert_redirected_to billing_setup_path
+    end
+
+    test "organization_id opens a page in another of the user's organizations, without switching to it" do
+      other = create(:organization, name: "Another")
+      other.users << @user
+      application = create(:application, organization: other)
+
+      get setup_application_url(application, organization_id: other.id)
+
+      assert_response :success
+      assert_not_equal other.id, session[:organization_id]
+    end
+
+    test "organization_id cannot open someone else's organization" do
+      application = create(:application)
+
+      get setup_application_url(application, organization_id: application.organization_id)
+
+      assert_response :not_found
     end
 
     test "should get new" do
@@ -197,6 +298,16 @@ class ApplicationsControllerTest < ActionDispatch::IntegrationTest
       end
 
       assert_equal "staging", @application.destinations.order(:id).last.name
+    end
+
+    test "the same new destination name twice re-renders the form" do
+      assert_no_difference("Destination.count") do
+        patch application_url(@application), params: {
+          application: {destinations_attributes: {"0" => {name: "qa"}, "1" => {name: "qa"}}}
+        }
+      end
+
+      assert_response :unprocessable_content
     end
 
     test "should move application up" do

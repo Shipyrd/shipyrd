@@ -23,7 +23,7 @@ gem "turbo-rails"
 # 3rd Party
 gem "ahoy_matey"
 gem "blazer"
-gem "buttondown", "~> 0.3.0"
+gem "buttondown", "~> 0.3.1"
 gem "faraday" # Already required by oauth2 and github_api but using it directly
 gem "faraday-retry"
 gem "honeybadger"

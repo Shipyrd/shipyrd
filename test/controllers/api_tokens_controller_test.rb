@@ -48,7 +48,7 @@ class ApiTokensControllerTest < ActionDispatch::IntegrationTest
     assert_response :forbidden
   end
 
-  test "is not available as JSON, where forgery protection is off" do
+  test "is not available as JSON" do
     sign_in(@user.email, @user.password)
 
     assert_no_changes -> { @user.reload.token } do
@@ -58,7 +58,7 @@ class ApiTokensControllerTest < ActionDispatch::IntegrationTest
     assert_response :not_acceptable
   end
 
-  test "is not available to a request that asks for JSON alongside HTML" do
+  test "needs an authenticity token even when the request asks for JSON alongside HTML" do
     sign_in(@user.email, @user.password)
 
     with_forgery_protection do
@@ -67,7 +67,7 @@ class ApiTokensControllerTest < ActionDispatch::IntegrationTest
       end
     end
 
-    assert_response :not_acceptable
+    assert_response :unprocessable_content
   end
 
   private

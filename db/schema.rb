@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_03_000001) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_04_000001) do
   create_table "ahoy_events", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
     t.string "name"
     t.json "properties"
@@ -159,7 +159,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_000001) do
     t.integer "servers_count", default: 0
     t.datetime "updated_at", null: false
     t.string "url"
-    t.index ["application_id", "name"], name: "index_destinations_on_application_id_and_name"
+    t.index ["application_id", "name"], name: "index_destinations_on_application_id_and_name", unique: true
     t.index ["application_id"], name: "index_destinations_on_application_id"
   end
 

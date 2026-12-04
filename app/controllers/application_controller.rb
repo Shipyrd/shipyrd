@@ -4,7 +4,7 @@ class ApplicationController < ActionController::Base
   before_action :set_current_request_ip
   before_action :authenticate
   before_action :check_email_verification
-  skip_before_action :verify_authenticity_token, if: :json_request?
+  skip_forgery_protection if: -> { request.authorization.present? }
   rescue_from ActiveRecord::RecordNotFound, with: :handle_not_found
 
   helper_method :current_user, :current_organization, :require_admin, :current_admin?, :community_edition?,
@@ -31,11 +31,14 @@ class ApplicationController < ActionController::Base
   def current_organization
     return nil unless current_user
 
-    @current_organization ||= requested_organization || session_organization
+    @current_organization ||= if @current_api_user
+                                current_user.organizations.find(params.expect(:organization_id))
+                              else
+                                requested_organization || session_organization
+                              end
   end
 
   def requested_organization
-    return nil if @current_api_user.blank?
     return nil if params[:organization_id].blank?
 
     current_user.organizations.find(params.expect(:organization_id))
@@ -68,8 +71,8 @@ class ApplicationController < ActionController::Base
   end
 
   def check_email_verification
+    return if json_request? || @current_api_user
     return unless email_requires_verification?
-    return if json_request?
     return if current_user.verification_grace_period?
 
     redirect_to new_email_verification_path
