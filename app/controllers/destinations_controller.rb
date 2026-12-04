@@ -14,7 +14,6 @@ class DestinationsController < ApplicationController
     respond_to do |format|
       format.json do
         @destination = @application.destinations.new(params.expect(destination: %i[name branch url]))
-        @destination.name = Destination.name_from_api(@destination.name)
 
         if @destination.save
           render :show, status: :created
@@ -130,12 +129,13 @@ class DestinationsController < ApplicationController
   def set_destination
     @destination = if request.format.json?
                      # API usage - treat 'id' parameter as destination name
-                     destination = @application.destinations.find_by(name: Destination.name_from_api(params[:id]))
+                     id = params[:id] == "default" ? nil : params[:id]
+                     destination = @application.destinations.find_by(name: id)
 
                      unless destination
                        render json: {
                          error: "Not found",
-                         destinations: destination_display_names
+                         destinations: @application.destinations.order(:name).map(&:display_name)
                        }, status: :not_found
                      end
 
@@ -144,10 +144,6 @@ class DestinationsController < ApplicationController
                      # Web usage - treat 'id' parameter as actual ID
                      @application.destinations.find(params.expect(:id))
                    end
-  end
-
-  def destination_display_names
-    @application.destinations.order(:name).map(&:display_name)
   end
 
   # Only allow a list of trusted parameters through.

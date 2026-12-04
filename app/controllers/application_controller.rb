@@ -35,7 +35,6 @@ class ApplicationController < ActionController::Base
   end
 
   def requested_organization
-    return nil if @current_api_user.blank?
     return nil if params[:organization_id].blank?
 
     current_user.organizations.find(params.expect(:organization_id))

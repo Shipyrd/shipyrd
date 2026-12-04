@@ -136,7 +136,7 @@ class ApplicationsControllerTest < ActionDispatch::IntegrationTest
       assert_equal "https://github.com/acme/billing", body["repository_url"]
       assert_equal @organization.id, body.dig("organization", "id")
       assert_equal [], body["destinations"]
-      assert_equal setup_application_url(application), body["setup_url"]
+      assert_equal setup_application_url(application, organization_id: @organization.id), body["setup_url"]
       assert_not body.key?("token")
     end
 
@@ -226,19 +226,21 @@ class ApplicationsControllerTest < ActionDispatch::IntegrationTest
       assert_redirected_to billing_setup_path
     end
 
-    test "the setup page works for an application in another of the user's organizations, switching to it" do
+    test "organization_id opens a page in another of the user's organizations, without switching to it" do
       other = create(:organization, name: "Another")
       other.users << @user
       application = create(:application, organization: other)
 
-      get setup_application_url(application)
+      get setup_application_url(application, organization_id: other.id)
 
       assert_response :success
-      assert_equal other.id, session[:organization_id]
+      assert_not_equal other.id, session[:organization_id]
     end
 
-    test "the setup page is not found for an application in someone else's organization" do
-      get setup_application_url(create(:application))
+    test "organization_id cannot open someone else's organization" do
+      application = create(:application)
+
+      get setup_application_url(application, organization_id: application.organization_id)
 
       assert_response :not_found
     end

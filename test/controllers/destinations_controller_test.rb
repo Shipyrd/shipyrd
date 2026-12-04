@@ -285,8 +285,8 @@ class DestinationsControllerTest < ActionDispatch::IntegrationTest
       assert_equal "staging", @application.destinations.order(:id).last.name
     end
 
-    test "default creates the destination with a blank name" do
-      create_destination(@application.slug, name: "default")
+    test "a null name creates the default destination" do
+      create_destination(@application.slug, name: nil)
 
       assert_response :created
       assert_equal "default", response.parsed_body["display_name"]
@@ -306,7 +306,7 @@ class DestinationsControllerTest < ActionDispatch::IntegrationTest
       create(:destination, application: @application, name: nil)
 
       assert_no_difference("Destination.count") do
-        create_destination(@application.slug, name: "default")
+        create_destination(@application.slug, name: nil)
       end
 
       assert_response :unprocessable_content
@@ -387,6 +387,6 @@ class DestinationsControllerTest < ActionDispatch::IntegrationTest
   def create_destination(application, organization_id: nil, token: @user.token, **destination)
     post application_destinations_path(application, format: :json),
       params: {destination: destination, organization_id: organization_id}.compact,
-      headers: auth_headers(token)
+      headers: auth_headers(token), as: :json
   end
 end

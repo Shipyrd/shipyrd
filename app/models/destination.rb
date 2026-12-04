@@ -11,10 +11,6 @@ class Destination < ApplicationRecord
 
   scope :latest, -> { order(created_at: :desc) }
 
-  def self.name_from_api(name)
-    name.blank? || name == "default" ? nil : name
-  end
-
   broadcasts
 
   delegate :name, to: :application, prefix: true
