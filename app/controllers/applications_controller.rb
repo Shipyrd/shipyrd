@@ -52,6 +52,14 @@ class ApplicationsController < ApplicationController
         format.json { render json: @application.errors, status: :unprocessable_content }
       end
     end
+  rescue ActiveRecord::RecordNotUnique
+    @application.destinations.reset
+    @application.errors.add(:destinations, :taken)
+
+    respond_to do |format|
+      format.html { render :edit, status: :unprocessable_content }
+      format.json { render json: @application.errors, status: :unprocessable_content }
+    end
   end
 
   def move_up

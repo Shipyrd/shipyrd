@@ -203,6 +203,18 @@ class ApplicationsControllerTest < ActionDispatch::IntegrationTest
       assert_response :unprocessable_content
       assert_equal({"slug" => ["has already been taken"]}, response.parsed_body)
     end
+
+    test "updating with the same new destination name twice is a 422" do
+      assert_no_difference("Destination.count") do
+        patch application_url(@application, format: :json), params: {
+          organization_id: @organization.id,
+          application: {destinations_attributes: {"0" => {name: "qa"}, "1" => {name: "qa"}}}
+        }, headers: auth_headers(@user.token)
+      end
+
+      assert_response :unprocessable_content
+      assert_equal({"destinations" => ["has already been taken"]}, response.parsed_body)
+    end
   end
 
   describe "authenticated" do
@@ -286,6 +298,16 @@ class ApplicationsControllerTest < ActionDispatch::IntegrationTest
       end
 
       assert_equal "staging", @application.destinations.order(:id).last.name
+    end
+
+    test "the same new destination name twice re-renders the form" do
+      assert_no_difference("Destination.count") do
+        patch application_url(@application), params: {
+          application: {destinations_attributes: {"0" => {name: "qa"}, "1" => {name: "qa"}}}
+        }
+      end
+
+      assert_response :unprocessable_content
     end
 
     test "should move application up" do

@@ -9,7 +9,6 @@ class DestinationsController < ApplicationController
   # GET /destinations/1/edit
   def edit; end
 
-  # POST /applications/1/destinations.json
   def create
     respond_to do |format|
       format.json do
@@ -20,6 +19,9 @@ class DestinationsController < ApplicationController
         else
           render json: @destination.errors, status: :unprocessable_content
         end
+      rescue ActiveRecord::RecordNotUnique
+        @destination.errors.add(:name, :taken)
+        render json: @destination.errors, status: :unprocessable_content
       end
     end
   end
@@ -147,7 +149,7 @@ class DestinationsController < ApplicationController
   end
 
   def api_params
-    params.expect(destination: %i[name branch url])
+    params.fetch(:destination, {}).permit(:name, :branch, :url)
   end
 
   # Only allow a list of trusted parameters through.

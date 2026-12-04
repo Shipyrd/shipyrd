@@ -293,7 +293,25 @@ class DestinationsControllerTest < ActionDispatch::IntegrationTest
       assert @application.destinations.order(:id).last.default?
     end
 
+    test "an empty destination creates the default destination" do
+      create_destination(@application.slug)
+
+      assert_response :created
+      assert @application.destinations.order(:id).last.default?
+    end
+
     test "refuses a name the application already has" do
+      assert_no_difference("Destination.count") do
+        create_destination(@application.slug, name: "production")
+      end
+
+      assert_response :unprocessable_content
+      assert_equal({"name" => ["has already been taken"]}, response.parsed_body)
+    end
+
+    test "a name another request created after validation still gets a 422" do
+      Destination.any_instance.stubs(:valid?).returns(true)
+
       assert_no_difference("Destination.count") do
         create_destination(@application.slug, name: "production")
       end
