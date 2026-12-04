@@ -54,6 +54,14 @@ class UsersTest < ApplicationSystemTestCase
       assert_selector "#user_api_token", text: @user.reload.token
       assert_no_text old_token
     end
+
+    test "copying it" do
+      visit edit_user_url(@user)
+
+      click_on "Copy token"
+
+      assert_selector "button.clipboard", text: "Copied!"
+    end
   end
 
   describe "signup" do
