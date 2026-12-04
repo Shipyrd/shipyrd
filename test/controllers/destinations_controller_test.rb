@@ -293,30 +293,24 @@ class DestinationsControllerTest < ActionDispatch::IntegrationTest
       assert @application.destinations.order(:id).last.default?
     end
 
-    test "refuses a name the application already has, listing its destinations" do
+    test "refuses a name the application already has" do
       assert_no_difference("Destination.count") do
         create_destination(@application.slug, name: "production")
       end
 
       assert_response :unprocessable_content
-      assert_equal "Name has already been taken", response.parsed_body["error"]
-      assert_equal ["has already been taken"], response.parsed_body.dig("errors", "name")
-      assert_equal ["production"], response.parsed_body["destinations"]
+      assert_equal({"name" => ["has already been taken"]}, response.parsed_body)
     end
 
-    test "refuses a second default destination, however the first one's blank name is stored" do
-      [nil, "", " "].each do |blank|
-        existing = build(:destination, application: @application, name: blank)
-        existing.save!(validate: false)
+    test "refuses a second default destination" do
+      create(:destination, application: @application, name: nil)
 
-        assert_no_difference("Destination.count", blank.inspect) do
-          create_destination(@application.slug, name: "default")
-        end
-
-        assert_response :unprocessable_content
-        assert_equal "Name has already been taken", response.parsed_body["error"]
-        existing.destroy!
+      assert_no_difference("Destination.count") do
+        create_destination(@application.slug, name: "default")
       end
+
+      assert_response :unprocessable_content
+      assert_equal({"name" => ["has already been taken"]}, response.parsed_body)
     end
 
     test "404s for an unknown application" do

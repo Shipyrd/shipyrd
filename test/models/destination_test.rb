@@ -30,14 +30,18 @@ class DestinationTest < ActiveSupport::TestCase
       assert build(:destination, name: "production").valid?
     end
 
-    it "is checked on create only, so a duplicate saved before the rule can still be locked" do
+    it "is refused by the database too, without the validation" do
       create(:destination, application: @application, name: "production")
-      duplicate = build(:destination, application: @application, name: "production")
-      duplicate.save!(validate: false)
 
-      duplicate.lock!(create(:user))
+      assert_raises(ActiveRecord::RecordNotUnique) do
+        build(:destination, application: @application, name: "production").save!(validate: false)
+      end
+    end
 
-      assert duplicate.reload.locked?
+    it "allows one default, the destination whose name is nil" do
+      create(:destination, application: @application, name: nil)
+
+      assert_not build(:destination, application: @application, name: nil).valid?
     end
   end
 

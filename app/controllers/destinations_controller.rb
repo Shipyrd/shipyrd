@@ -16,12 +16,10 @@ class DestinationsController < ApplicationController
         @destination = @application.destinations.new(params.expect(destination: %i[name branch url]))
         @destination.name = Destination.name_from_api(@destination.name)
 
-        @destination.errors.add(:name, :taken) if @destination.default? && default_exists?
-
-        if @destination.errors.empty? && @destination.save
+        if @destination.save
           render :show, status: :created
         else
-          render_validation_errors(@destination, destinations: destination_display_names)
+          render json: @destination.errors, status: :unprocessable_content
         end
       end
     end
@@ -146,10 +144,6 @@ class DestinationsController < ApplicationController
                      # Web usage - treat 'id' parameter as actual ID
                      @application.destinations.find(params.expect(:id))
                    end
-  end
-
-  def default_exists?
-    @application.destinations.pluck(:name).any?(&:blank?)
   end
 
   def destination_display_names

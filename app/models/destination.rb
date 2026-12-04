@@ -7,7 +7,7 @@ class Destination < ApplicationRecord
   has_many :servers, dependent: :destroy
   has_many :channels, through: :application
 
-  validates :name, uniqueness: {scope: :application_id}, on: :create # rubocop:disable Rails/UniqueValidationWithoutIndex
+  validates :name, uniqueness: {scope: :application_id}
 
   scope :latest, -> { order(created_at: :desc) }
 
