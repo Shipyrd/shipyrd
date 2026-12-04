@@ -2,12 +2,29 @@ class DestinationsController < ApplicationController
   DEFAULT_DEPLOYS_LIMIT = 30
 
   before_action :set_application
-  before_action :set_destination
+  before_action :set_destination, except: :create
 
   # GET /destinations/1
   def show; end
   # GET /destinations/1/edit
   def edit; end
+
+  def create
+    respond_to do |format|
+      format.json do
+        @destination = @application.destinations.new(api_params)
+
+        if @destination.save
+          render :show, status: :created
+        else
+          render json: @destination.errors, status: :unprocessable_content
+        end
+      rescue ActiveRecord::RecordNotUnique
+        @destination.errors.add(:name, :taken)
+        render json: @destination.errors, status: :unprocessable_content
+      end
+    end
+  end
 
   # GET /destinations/1/deploys
   def deploys
@@ -129,6 +146,10 @@ class DestinationsController < ApplicationController
                      # Web usage - treat 'id' parameter as actual ID
                      @application.destinations.find(params.expect(:id))
                    end
+  end
+
+  def api_params
+    params.fetch(:destination, {}).permit(:name, :branch, :url)
   end
 
   # Only allow a list of trusted parameters through.

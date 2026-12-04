@@ -19,6 +19,32 @@ class DestinationTest < ActiveSupport::TestCase
     end
   end
 
+  describe "name" do
+    it "is unique within its application" do
+      create(:destination, application: @application, name: "production")
+
+      duplicate = build(:destination, application: @application, name: "production")
+
+      assert_not duplicate.valid?
+      assert_equal ["has already been taken"], duplicate.errors[:name]
+      assert build(:destination, name: "production").valid?
+    end
+
+    it "is refused by the database too, without the validation" do
+      create(:destination, application: @application, name: "production")
+
+      assert_raises(ActiveRecord::RecordNotUnique) do
+        build(:destination, application: @application, name: "production").save!(validate: false)
+      end
+    end
+
+    it "allows one default, the destination whose name is nil" do
+      create(:destination, application: @application, name: nil)
+
+      assert_not build(:destination, application: @application, name: nil).valid?
+    end
+  end
+
   it "lock/unlock" do
     destination = create(:destination, application: @application)
     user = create(:user)

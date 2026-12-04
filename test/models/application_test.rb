@@ -91,6 +91,19 @@ class ApplicationTest < ActiveSupport::TestCase
 
       assert_equal [nil, "production"], application.reload.destination_names
     end
+
+    it "uses the destination another deploy created first when two race to create it" do
+      existing = create(:destination, application: application, name: "production")
+
+      [ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid].each do |lost_race|
+        destinations = application.destinations
+        destinations.stubs(:find_or_create_by!).raises(lost_race)
+
+        assert_equal existing, destinations.find_or_create_with_hosts(hosts_string: "web1", name: "production"), lost_race.name
+      end
+
+      assert_equal 1, application.destinations.count
+    end
   end
 
   describe "current_status" do

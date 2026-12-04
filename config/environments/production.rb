@@ -68,6 +68,7 @@ Rails.application.configure do
     }
   end
   config.action_mailer.default_url_options = {host: ENV.fetch("SHIPYRD_HOST", nil), protocol: "https"}
+  config.action_controller.default_url_options = {host: ENV.fetch("SHIPYRD_HOST", nil), protocol: "https"}
 
   # Do not dump schema after migrations.
   config.active_record.dump_schema_after_migration = false

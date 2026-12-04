@@ -10,7 +10,11 @@ class Application < ApplicationRecord
   has_many :incoming_webhooks, dependent: :destroy
   has_many :destinations, dependent: :destroy do
     def find_or_create_with_hosts(hosts_string:, name:)
-      destination = find_or_create_by!(name: name)
+      destination = begin
+        find_or_create_by!(name: name)
+      rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid
+        find_by!(name: name)
+      end
 
       return if hosts_string.blank?
 
