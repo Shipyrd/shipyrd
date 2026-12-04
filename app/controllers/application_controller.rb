@@ -123,8 +123,4 @@ class ApplicationController < ActionController::Base
   def json_request?
     request.format.json?
   end
-
-  def render_validation_errors(record, **details)
-    render json: {error: record.errors.full_messages.to_sentence, errors: record.errors, **details}, status: :unprocessable_content
-  end
 end

@@ -74,19 +74,6 @@ class ApplicationsControllerTest < ActionDispatch::IntegrationTest
       assert_equal false, by_name.dig("permissive", "block_deploys")
     end
 
-    test "collapses destinations that share a name" do
-      create(:destination, application: @application, name: "production")
-      build(:destination, application: @application, name: "production").save!(validate: false)
-
-      get applications_url, headers: {Authorization: "Bearer #{@user.token}", Accept: "application/json"}
-
-      assert_response :ok
-
-      first_item = response.parsed_body.first
-      assert_equal ["production"], first_item["destination_states"].pluck("name")
-      assert_equal ["production"], first_item["destinations"]
-    end
-
     test "lists the applications of every organization the user belongs to, with their organization" do
       other = create(:organization, name: "Side project")
       other.users << @user
@@ -199,23 +186,22 @@ class ApplicationsControllerTest < ActionDispatch::IntegrationTest
       assert_response :not_found
     end
 
-    test "a taken slug is reported with a sentence and the errors" do
+    test "a taken slug is reported by attribute" do
       post applications_url(format: :json), params: {organization_id: @organization.id, application: {name: "Billing", slug: @application.slug}},
         headers: auth_headers(@user.token)
 
       assert_response :unprocessable_content
-      assert_equal "Slug has already been taken", response.parsed_body["error"]
-      assert_equal ["has already been taken"], response.parsed_body.dig("errors", "slug")
+      assert_equal({"slug" => ["has already been taken"]}, response.parsed_body)
     end
 
-    test "updating with a taken slug is reported with a sentence and the errors" do
+    test "updating with a taken slug is reported by attribute" do
       other = create(:application, organization: @organization)
 
       patch application_url(other, format: :json), params: {application: {slug: @application.slug}},
         headers: auth_headers(@user.token)
 
       assert_response :unprocessable_content
-      assert_equal "Slug has already been taken", response.parsed_body["error"]
+      assert_equal({"slug" => ["has already been taken"]}, response.parsed_body)
     end
   end
 

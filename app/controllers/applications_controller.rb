@@ -35,7 +35,7 @@ class ApplicationsController < ApplicationController
         format.json { render :show, status: :created, location: @application }
       else
         format.html { render :new, status: :unprocessable_content }
-        format.json { render_validation_errors(@application) }
+        format.json { render json: @application.errors, status: :unprocessable_content }
       end
     end
   end
@@ -51,7 +51,7 @@ class ApplicationsController < ApplicationController
         format.json { render :show, status: :ok, location: @application }
       else
         format.html { render :edit, status: :unprocessable_content }
-        format.json { render_validation_errors(@application) }
+        format.json { render json: @application.errors, status: :unprocessable_content }
       end
     end
   end
