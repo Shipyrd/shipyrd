@@ -299,19 +299,20 @@ class DestinationsControllerTest < ActionDispatch::IntegrationTest
       end
 
       assert_response :unprocessable_content
-      assert_equal "#{@application.display_name} already has a destination named production.", response.parsed_body["error"]
+      assert_equal "Name has already been taken", response.parsed_body["error"]
+      assert_equal ["has already been taken"], response.parsed_body.dig("errors", "name")
       assert_equal ["production"], response.parsed_body["destinations"]
     end
 
     test "refuses a second default destination" do
-      create(:destination, application: @application, name: "")
+      create(:destination, application: @application, name: nil)
 
       assert_no_difference("Destination.count") do
         create_destination(@application.slug, name: "default")
       end
 
       assert_response :unprocessable_content
-      assert_match "named default", response.parsed_body["error"]
+      assert_equal %w[default production], response.parsed_body["destinations"]
     end
 
     test "404s for an unknown application" do

@@ -13,17 +13,13 @@ class DestinationsController < ApplicationController
   def create
     respond_to do |format|
       format.json do
-        attributes = params.expect(destination: %i[name branch url])
-        attributes[:name] = api_destination_name(attributes[:name])
+        @destination = @application.destinations.new(params.expect(destination: %i[name branch url]))
+        @destination.name = api_destination_name(@destination.name)
 
-        if name_taken?(attributes[:name])
-          render json: {
-            error: "#{@application.display_name} already has a destination named #{attributes[:name] || "default"}.",
-            destinations: destination_display_names
-          }, status: :unprocessable_content
-        else
-          @destination = @application.destinations.create!(attributes)
+        if @destination.save
           render :show, status: :created
+        else
+          render_validation_errors(@destination, destinations: destination_display_names)
         end
       end
     end
@@ -152,10 +148,6 @@ class DestinationsController < ApplicationController
 
   def api_destination_name(name)
     name.blank? || name == "default" ? nil : name
-  end
-
-  def name_taken?(name)
-    @application.destinations.exists?(name: name.nil? ? [nil, ""] : name)
   end
 
   def destination_display_names

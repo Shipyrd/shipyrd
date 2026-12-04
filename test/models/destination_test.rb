@@ -19,6 +19,28 @@ class DestinationTest < ActiveSupport::TestCase
     end
   end
 
+  describe "name" do
+    it "is unique within its application" do
+      create(:destination, application: @application, name: "production")
+
+      duplicate = build(:destination, application: @application, name: "production")
+
+      assert_not duplicate.valid?
+      assert_equal ["has already been taken"], duplicate.errors[:name]
+      assert build(:destination, name: "production").valid?
+    end
+
+    it "is checked on create only, so a duplicate saved before the rule can still be locked" do
+      create(:destination, application: @application, name: "production")
+      duplicate = build(:destination, application: @application, name: "production")
+      duplicate.save!(validate: false)
+
+      duplicate.lock!(create(:user))
+
+      assert duplicate.reload.locked?
+    end
+  end
+
   it "lock/unlock" do
     destination = create(:destination, application: @application)
     user = create(:user)

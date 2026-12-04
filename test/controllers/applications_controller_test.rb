@@ -76,7 +76,7 @@ class ApplicationsControllerTest < ActionDispatch::IntegrationTest
 
     test "collapses destinations that share a name" do
       create(:destination, application: @application, name: "production")
-      create(:destination, application: @application, name: "production")
+      build(:destination, application: @application, name: "production").save!(validate: false)
 
       get applications_url, headers: {Authorization: "Bearer #{@user.token}", Accept: "application/json"}
 
