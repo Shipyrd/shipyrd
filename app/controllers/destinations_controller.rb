@@ -13,7 +13,7 @@ class DestinationsController < ApplicationController
   def create
     respond_to do |format|
       format.json do
-        @destination = @application.destinations.new(params.expect(destination: %i[name branch url]))
+        @destination = @application.destinations.new(api_params)
 
         if @destination.save
           render :show, status: :created
@@ -144,6 +144,10 @@ class DestinationsController < ApplicationController
                      # Web usage - treat 'id' parameter as actual ID
                      @application.destinations.find(params.expect(:id))
                    end
+  end
+
+  def api_params
+    params.expect(destination: %i[name branch url])
   end
 
   # Only allow a list of trusted parameters through.

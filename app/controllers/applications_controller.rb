@@ -1,6 +1,5 @@
 class ApplicationsController < ApplicationController
   skip_before_action :check_email_verification, only: %i[index new create]
-  before_action -> { params.expect(:organization_id) }, only: :create, if: -> { @current_api_user }
   before_action :check_payment_required, unless: -> { request.format.json? }
   before_action :set_application, only: %i[show edit update destroy setup move_up move_down]
 
@@ -26,7 +25,7 @@ class ApplicationsController < ApplicationController
   def edit; end
 
   def create
-    @application = current_organization.applications.new(params.expect(application: %i[name slug repository_url]))
+    @application = current_organization.applications.new(api_params)
 
     respond_to do |format|
       if @application.save
@@ -83,6 +82,10 @@ class ApplicationsController < ApplicationController
 
   def set_application
     @application = current_organization.applications.find(params.expect(:id))
+  end
+
+  def api_params
+    params.expect(application: %i[name slug repository_url])
   end
 
   # Only allow a list of trusted parameters through.
