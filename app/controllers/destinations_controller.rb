@@ -14,9 +14,12 @@ class DestinationsController < ApplicationController
     respond_to do |format|
       format.json do
         @destination = @application.destinations.new(params.expect(destination: %i[name branch url]))
-        @destination.name = api_destination_name(@destination.name)
+        @destination.name = Destination.name_from_api(@destination.name)
 
-        if @destination.save
+        if @destination.default? && default_exists?
+          @destination.errors.add(:name, :taken)
+          render_validation_errors(@destination, destinations: destination_display_names)
+        elsif @destination.save
           render :show, status: :created
         else
           render_validation_errors(@destination, destinations: destination_display_names)
@@ -130,7 +133,7 @@ class DestinationsController < ApplicationController
   def set_destination
     @destination = if request.format.json?
                      # API usage - treat 'id' parameter as destination name
-                     destination = @application.destinations.find_by(name: api_destination_name(params[:id]))
+                     destination = @application.destinations.find_by(name: Destination.name_from_api(params[:id]))
 
                      unless destination
                        render json: {
@@ -146,8 +149,8 @@ class DestinationsController < ApplicationController
                    end
   end
 
-  def api_destination_name(name)
-    name.blank? || name == "default" ? nil : name
+  def default_exists?
+    @application.destinations.pluck(:name).any?(&:blank?)
   end
 
   def destination_display_names

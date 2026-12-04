@@ -1,7 +1,8 @@
 class ApplicationsController < ApplicationController
   skip_before_action :check_email_verification, only: %i[index new create]
+  before_action :set_application_in_its_organization, only: :setup
   before_action :check_payment_required, unless: -> { request.format.json? }
-  before_action :set_application, only: %i[show edit update destroy setup move_up move_down]
+  before_action :set_application, only: %i[show edit update destroy move_up move_down]
 
   # GET /applications or /applications.json
   def index
@@ -28,6 +29,7 @@ class ApplicationsController < ApplicationController
     return render_organization_required if organization_required?
 
     @application = current_organization.applications.new(application_params)
+    @application.destinations.each { |destination| destination.name = Destination.name_from_api(destination.name) } if json_request?
 
     respond_to do |format|
       if @application.save
@@ -95,6 +97,12 @@ class ApplicationsController < ApplicationController
 
   def set_application
     @application = current_organization.applications.find(params.expect(:id))
+  end
+
+  def set_application_in_its_organization
+    @application = current_user.applications.find(params.expect(:id))
+    session[:organization_id] = @application.organization_id
+    @current_organization = @application.organization
   end
 
   # Only allow a list of trusted parameters through.

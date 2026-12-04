@@ -152,6 +152,15 @@ class ApplicationsControllerTest < ActionDispatch::IntegrationTest
       assert_not body.key?("token")
     end
 
+    test "a destination named default, or blank, is created as the blank-named one" do
+      post applications_url(format: :json), params: {
+        application: {name: "Billing", destinations_attributes: [{name: "default"}]}
+      }, headers: auth_headers(@user.token)
+
+      assert_response :created
+      assert_nil Application.find(response.parsed_body["id"]).destinations.sole.name
+    end
+
     test "creating an application asks for organization_id when the user has several" do
       other = create(:organization, name: "Another")
       other.users << @user
@@ -222,6 +231,23 @@ class ApplicationsControllerTest < ActionDispatch::IntegrationTest
       get applications_url
 
       assert_redirected_to billing_setup_path
+    end
+
+    test "the setup page works for an application in another of the user's organizations, switching to it" do
+      other = create(:organization, name: "Another")
+      other.users << @user
+      application = create(:application, organization: other)
+
+      get setup_application_url(application)
+
+      assert_response :success
+      assert_equal other.id, session[:organization_id]
+    end
+
+    test "the setup page is not found for an application in someone else's organization" do
+      get setup_application_url(create(:application))
+
+      assert_response :not_found
     end
 
     test "should get new" do

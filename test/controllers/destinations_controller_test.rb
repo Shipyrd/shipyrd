@@ -304,15 +304,19 @@ class DestinationsControllerTest < ActionDispatch::IntegrationTest
       assert_equal ["production"], response.parsed_body["destinations"]
     end
 
-    test "refuses a second default destination" do
-      create(:destination, application: @application, name: nil)
+    test "refuses a second default destination, however the first one's blank name is stored" do
+      [nil, "", " "].each do |blank|
+        existing = build(:destination, application: @application, name: blank)
+        existing.save!(validate: false)
 
-      assert_no_difference("Destination.count") do
-        create_destination(@application.slug, name: "default")
+        assert_no_difference("Destination.count", blank.inspect) do
+          create_destination(@application.slug, name: "default")
+        end
+
+        assert_response :unprocessable_content
+        assert_equal "Name has already been taken", response.parsed_body["error"]
+        existing.destroy!
       end
-
-      assert_response :unprocessable_content
-      assert_equal %w[default production], response.parsed_body["destinations"]
     end
 
     test "404s for an unknown application" do
