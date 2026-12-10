@@ -52,4 +52,23 @@ class HoneybadgerControllerTest < ActionDispatch::IntegrationTest
     assert_equal deploy.command, "deploy"
     assert_equal deploy.service_version, "app@1234567"
   end
+
+  test "records the deploy when the destination is locked" do
+    destination = create(:destination, application: application, name: "production", block_deploys: true)
+    destination.lock!(create(:user))
+
+    post incoming_honeybadger_url(incoming_webhook.token),
+      params: {
+        event: :deployed,
+        deploy: {
+          environment: "production",
+          revision: "1234567abcd",
+          local_username: "nick",
+          created_at: "2026-01-13T13:10:04.978277Z"
+        }
+      }
+
+    assert_response :created
+    assert_equal "production", application.deploys.last.destination
+  end
 end

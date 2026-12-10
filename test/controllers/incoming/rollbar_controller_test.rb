@@ -99,6 +99,29 @@ class RollbarControllerTest < ActionDispatch::IntegrationTest
     assert_equal deploy.service_version, "app@1234567"
   end
 
+  test "records the deploy when the destination is locked" do
+    destination = create(:destination, application: application, name: "production", block_deploys: true)
+    destination.lock!(create(:user))
+
+    post incoming_rollbar_url(incoming_webhook.token),
+      params: {
+        event_name: "deploy",
+        data: {
+          deploy: {
+            finish_time: 1_382_656_039,
+            start_time: 1_382_656_038,
+            environment: "production",
+            local_username: "nick",
+            revision: "1234567abcdef",
+            status: "succeeded"
+          }
+        }
+      }
+
+    assert_response :created
+    assert_equal "production", application.deploys.last.destination
+  end
+
   test "defaults to post-deploy for unrecognized status" do
     rollbar = {
       event_name: "deploy",

@@ -17,6 +17,7 @@ module Incoming
         version: params[:deploy][:revision],
         performer: params[:deploy][:local_username],
         command: "deploy",
+        reported_by_integration: true,
         status: "post-deploy",
         service_version: "#{application.service}@#{params[:deploy][:revision].first(7)}"
       )

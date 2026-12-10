@@ -5,10 +5,12 @@ class Deploy < ApplicationRecord
 
   belongs_to :application, optional: true, touch: true, inverse_of: "deploys"
 
+  attribute :reported_by_integration, :boolean, default: false
+
   validates :recorded_at, :performer, :service_version, :command, presence: true
   validate :service_version_is_valid, on: :create
   validate :version_is_valid, on: :create
-  validate :destination_deploy_block_state, on: :create
+  validate :destination_deploy_block_state, on: :create, unless: :reported_by_integration?
 
   KNOWN_HOOKS = %w[pre-deploy post-deploy failed].freeze
 

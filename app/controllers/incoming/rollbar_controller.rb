@@ -25,6 +25,7 @@ module Incoming
         runtime: pre_deploy ? nil : finish_time - start_time,
         commit_message: deploy[:comment],
         command: "deploy",
+        reported_by_integration: true,
         status: pre_deploy ? "pre-deploy" : "post-deploy",
         service_version: "#{application.service}@#{deploy[:revision].first(7)}"
       )
