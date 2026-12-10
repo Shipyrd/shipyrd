@@ -7,6 +7,18 @@ class ApplicationControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to new_session_url
   end
 
+  test "redirects to sign in on the app host from another host" do
+    original = ActionController::Base.default_url_options
+    ActionController::Base.default_url_options = {host: "app.shipyrd.test", protocol: "https"}
+
+    host! "hooks.shipyrd.test"
+    get "/"
+
+    assert_redirected_to "https://app.shipyrd.test/session/new"
+  ensure
+    ActionController::Base.default_url_options = original
+  end
+
   test "renders when signed in" do
     @user = create(:user)
 

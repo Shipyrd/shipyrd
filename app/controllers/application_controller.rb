@@ -89,7 +89,7 @@ class ApplicationController < ActionController::Base
       if request.format.json?
         render json: {error: "Authorization token required"}, status: :unauthorized
       else
-        redirect_to main_app.new_session_url
+        redirect_to main_app.new_session_url, allow_other_host: true
       end
     end
   end
