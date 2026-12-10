@@ -245,6 +245,34 @@ class DeployTest < ActiveSupport::TestCase
       end
     end
 
+    it "records a deploy reported by an integration while the destination is locked" do
+      destination = create(:destination, application: application, name: "production", block_deploys: true)
+      destination.lock!(create(:user))
+
+      deploy = build(:deploy, application: application, destination: "production", performer: "jim", reported_by_integration: true)
+
+      assert deploy.valid?
+    end
+
+    it "records a deploy reported by an integration outside of business hours" do
+      application.organization.update!(
+        time_zone: "Central Time (US & Canada)",
+        business_hours_start: 9,
+        business_hours_end: 17
+      )
+      create(:destination,
+        application: application,
+        name: "production",
+        block_deploys: true,
+        auto_lock_outside_business_hours: true)
+
+      travel_to Time.find_zone("Central Time (US & Canada)").local(2026, 3, 12, 20, 0, 0) do
+        deploy = build(:deploy, application: application, destination: "production", reported_by_integration: true)
+
+        assert deploy.valid?
+      end
+    end
+
     it "does not block deploys outside business hours when block_deploys is disabled" do
       application.organization.update!(
         time_zone: "Central Time (US & Canada)",

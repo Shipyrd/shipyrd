@@ -19,6 +19,7 @@ module Incoming
         version: revision,
         performer: params[:marker][:user],
         command: "deploy",
+        reported_by_integration: true,
         status: "post-deploy",
         service_version: "#{application.service}@#{revision.first(7)}"
       )
