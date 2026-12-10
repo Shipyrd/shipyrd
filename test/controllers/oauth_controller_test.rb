@@ -55,6 +55,33 @@ class OauthControllerTest < ActionDispatch::IntegrationTest
 
       assert_redirected_to root_path
     end
+
+    it "redirects to sign in when the callback has no state in the session" do
+      OauthToken.expects(:create_from_oauth_token).never
+
+      get new_user_url(code: invite_link.code)
+      get oauth_callback_url(:github, code: "123", state: "456")
+
+      assert_redirected_to new_session_url
+      assert_equal "That sign-in link has expired or was already used. Please try again.", flash[:alert]
+    end
+
+    it "exchanges the code only once when the callback is replayed" do
+      OauthToken.expects(:create_from_oauth_token).once.returns(build(:oauth_token, user: create(:user), application: nil))
+
+      get new_user_url(code: invite_link.code)
+      get oauth_authorize_url(:github)
+      state = Rack::Utils.parse_query(URI(response.location).query)["state"]
+      get oauth_callback_url(:github, code: "123", state: state)
+
+      assert_redirected_to root_path
+      assert_nil flash[:alert]
+
+      get oauth_callback_url(:github, code: "123", state: state)
+
+      assert_redirected_to root_path
+      assert_equal "That sign-in link has expired or was already used. Please try again.", flash[:alert]
+    end
   end
 
   describe "authenticated" do
@@ -71,12 +98,15 @@ class OauthControllerTest < ActionDispatch::IntegrationTest
       assert_redirected_to %r{https://slack.com/oauth/authorize}
     end
 
-    test "callback fails with invalid state" do
-      get new_user_url(code: @invite_link.code)
+    test "callback with an invalid state redirects home without exchanging the code" do
+      OauthToken.expects(:create_from_oauth_token).never
 
-      assert_raises(RuntimeError) do
-        get oauth_callback_url(:slack, code: "123", state: "123")
-      end
+      get new_user_url(code: @invite_link.code)
+      get oauth_authorize_url(:slack, application_id: @application.id)
+      get oauth_callback_url(:slack, code: "123", state: "not-the-state")
+
+      assert_redirected_to root_path
+      assert_equal "That sign-in link has expired or was already used. Please try again.", flash[:alert]
     end
 
     test "should handle callback" do

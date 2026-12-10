@@ -24,7 +24,7 @@ class OauthController < ApplicationController
   def callback
     expected_state = oauth_session_state
     session.delete(:oauth_state)
-    raise "Invalid state" if expected_state.blank? || expected_state != params[:state]
+    return redirect_invalid_state if expected_state.blank? || expected_state != params[:state]
 
     return handle_slack_bot_callback if params[:provider] == "slack_bot"
 
@@ -61,6 +61,11 @@ class OauthController < ApplicationController
 
   def oauth_session_state
     session[:oauth_state]
+  end
+
+  def redirect_invalid_state
+    redirect_to current_user ? root_path : new_session_url,
+      alert: "That sign-in link has expired or was already used. Please try again."
   end
 
   def rotate_oauth_state!
