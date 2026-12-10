@@ -59,6 +59,7 @@ class OauthControllerTest < ActionDispatch::IntegrationTest
     it "redirects to sign in when the callback has no state in the session" do
       OauthToken.expects(:create_from_oauth_token).never
 
+      get new_user_url(code: invite_link.code)
       get oauth_callback_url(:github, code: "123", state: "456")
 
       assert_redirected_to new_session_url
@@ -68,6 +69,7 @@ class OauthControllerTest < ActionDispatch::IntegrationTest
     it "exchanges the code only once when the callback is replayed" do
       OauthToken.expects(:create_from_oauth_token).once.returns(build(:oauth_token, user: create(:user), application: nil))
 
+      get new_user_url(code: invite_link.code)
       get oauth_authorize_url(:github)
       state = Rack::Utils.parse_query(URI(response.location).query)["state"]
       get oauth_callback_url(:github, code: "123", state: state)
@@ -99,6 +101,7 @@ class OauthControllerTest < ActionDispatch::IntegrationTest
     test "callback with an invalid state redirects home without exchanging the code" do
       OauthToken.expects(:create_from_oauth_token).never
 
+      get new_user_url(code: @invite_link.code)
       get oauth_authorize_url(:slack, application_id: @application.id)
       get oauth_callback_url(:slack, code: "123", state: "not-the-state")
 
