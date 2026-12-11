@@ -140,7 +140,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_000001) do
     t.string "subcommand"
     t.datetime "updated_at", null: false
     t.string "version"
-    t.index ["application_id"], name: "index_deploys_on_application_id"
+    t.index ["application_id", "destination", "recorded_at"], name: "index_deploys_on_application_destination_recorded_at"
   end
 
   create_table "destinations", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|

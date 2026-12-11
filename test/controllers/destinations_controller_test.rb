@@ -144,78 +144,161 @@ class DestinationsControllerTest < ActionDispatch::IntegrationTest
       assert_equal "Not found", response_data["error"]
     end
   end
-  describe "deploy history via API" do
+  describe "paginated deploy history via API" do
     setup do
       @user = create(:user)
       @organization.memberships.create(user: @user)
     end
 
-    test "returns one entry per version, newest first" do
-      create(:deploy, application: @application, destination: @destination.name, version: "aaa111", status: "pre-deploy", recorded_at: 3.minutes.ago)
-      create(:deploy, application: @application, destination: @destination.name, version: "aaa111", status: "post-deploy", recorded_at: 2.minutes.ago, runtime: 42)
-      create(:deploy, application: @application, destination: @destination.name, version: "bbb222", status: "post-deploy", recorded_at: 1.minute.ago, commit_message: "Latest work")
+    test "returns a list of the completed deploys, newest first" do
+      deploy_event(version: "aaa111", status: "pre-deploy", recorded_at: 4.minutes.ago)
+      deploy_event(version: "aaa111", status: "post-deploy", recorded_at: 3.minutes.ago, runtime: 42)
+      deploy_event(version: "bbb222", status: "post-deploy", recorded_at: 2.minutes.ago, commit_message: "Latest work")
 
-      get deploys_application_destination_path(@application, @destination.name, format: :json),
-        headers: auth_headers(@user.token)
+      get_deploys
 
       assert_response :ok
 
       body = response.parsed_body
-      assert_equal @application.slug, body.dig("application", "slug")
-      assert_equal "production", body["destination"]
-      assert_equal %w[bbb222 aaa111], body["deploys"].pluck("version")
-
-      assert_equal "post-deploy", body["deploys"].last["status"]
-      assert_equal 42, body["deploys"].last["runtime"]
-      assert_equal "Latest work", body["deploys"].first["commit_message"]
+      assert_kind_of Array, body
+      assert_equal %w[bbb222 aaa111], body.pluck("version")
+      assert_equal 42, body.last["runtime"]
+      assert_equal "Latest work", body.first["commit_message"]
+      assert_equal "production", body.first["destination"]
+      # No url: /deploys/:id needs an application token, not the user token this
+      # endpoint takes, so a link from here would not resolve.
+      assert_not body.first.key?("url")
     end
 
-    test "reports a redeployed version as a separate entry" do
-      create(:deploy, application: @application, destination: @destination.name, version: "aaa111", status: "post-deploy", recorded_at: 3.minutes.ago)
-      create(:deploy, application: @application, destination: @destination.name, version: "bbb222", status: "post-deploy", recorded_at: 2.minutes.ago)
-      create(:deploy, application: @application, destination: @destination.name, version: "aaa111", status: "post-deploy", recorded_at: 1.minute.ago)
+    test "leaves out the lifecycle events of an unfinished deploy" do
+      deploy_event(version: "aaa111", status: "pre-connect", recorded_at: 4.minutes.ago)
+      deploy_event(version: "aaa111", status: "pre-build", recorded_at: 3.minutes.ago)
+      deploy_event(version: "aaa111", status: "pre-deploy", recorded_at: 2.minutes.ago)
 
-      get deploys_application_destination_path(@application, @destination.name, format: :json),
-        headers: auth_headers(@user.token)
+      get_deploys
 
       assert_response :ok
-      assert_equal %w[aaa111 bbb222 aaa111], response.parsed_body["deploys"].pluck("version")
+      assert_empty response.parsed_body
     end
 
-    test "honours a limit" do
-      3.times { |i| create(:deploy, application: @application, destination: @destination.name, version: "v#{i}", recorded_at: i.minutes.ago) }
+    test "reports a redeployed version as its own entry" do
+      deploy_event(version: "aaa111", status: "post-deploy", recorded_at: 3.minutes.ago)
+      deploy_event(version: "bbb222", status: "post-deploy", recorded_at: 2.minutes.ago)
+      deploy_event(version: "aaa111", status: "post-deploy", recorded_at: 1.minute.ago)
 
-      get deploys_application_destination_path(@application, @destination.name, format: :json),
-        params: {limit: 2},
-        headers: auth_headers(@user.token)
+      get_deploys
 
       assert_response :ok
-      assert_equal 2, response.parsed_body["deploys"].length
+      assert_equal %w[aaa111 bbb222 aaa111], response.parsed_body.pluck("version")
     end
 
-    test "clamps a limit beyond the page size and ignores a bad one" do
-      create(:deploy, application: @application, destination: @destination.name, version: "aaa111")
+    test "pages with page and per_page, seeing every deploy once" do
+      5.times { |i| deploy_event(version: "v#{i}", status: "post-deploy", recorded_at: (10 - i).minutes.ago) }
 
-      [999, 0, "banana"].each do |limit|
-        get deploys_application_destination_path(@application, @destination.name, format: :json),
-          params: {limit: limit},
-          headers: auth_headers(@user.token)
+      assert_equal %w[v4 v3], get_deploys(per_page: 2, page: 1).pluck("version")
+      assert_equal %w[v2 v1], get_deploys(per_page: 2, page: 2).pluck("version")
+      assert_equal %w[v0], get_deploys(per_page: 2, page: 3).pluck("version")
+    end
 
-        assert_response :ok
-        assert_equal 1, response.parsed_body["deploys"].length
+    test "pages through deploys sharing a recorded_at without skipping any" do
+      shared = 5.minutes.ago.change(usec: 0)
+      deploy_event(version: "newest0", status: "post-deploy", recorded_at: 2.minutes.ago.change(usec: 0))
+      deploy_event(version: "tie_a00", status: "post-deploy", recorded_at: shared)
+      deploy_event(version: "tie_b00", status: "post-deploy", recorded_at: shared)
+      deploy_event(version: "oldest0", status: "post-deploy", recorded_at: 9.minutes.ago.change(usec: 0))
+
+      seen = (1..2).flat_map { |page| get_deploys(per_page: 2, page: page).pluck("version") }
+
+      assert_equal %w[newest0 tie_b00 tie_a00 oldest0], seen
+    end
+
+    test "a page beyond the last one is empty rather than an error" do
+      deploy_event(version: "aaa111", status: "post-deploy", recorded_at: 1.minute.ago)
+
+      get_deploys(page: 9)
+
+      assert_response :ok
+      assert_empty response.parsed_body
+    end
+
+    test "defaults to the first page of thirty, clamping per_page to a hundred" do
+      deploy_event(version: "aaa111", status: "post-deploy", recorded_at: 1.minute.ago)
+
+      [{}, {page: 0}, {page: "banana"}, {per_page: 0}, {per_page: "banana"}, {per_page: 9999}].each do |params|
+        get_deploys(**params)
+
+        assert_response :ok, params.inspect
+        assert_equal ["aaa111"], response.parsed_body.pluck("version"), params.inspect
       end
+    end
+
+    test "links to the next and last pages, and back to the previous and first" do
+      5.times { |i| deploy_event(version: "v#{i}", status: "post-deploy", recorded_at: (10 - i).minutes.ago) }
+
+      get_deploys(per_page: 2, page: 1)
+      links = parse_link_header
+
+      assert_nil links["prev"]
+      assert_nil links["first"]
+      assert_match "page=2", links.fetch("next")
+      assert_match "page=3", links.fetch("last")
+      assert_match "per_page=2", links.fetch("next")
+
+      get_deploys(per_page: 2, page: 2)
+      links = parse_link_header
+
+      assert_match "page=1", links.fetch("prev")
+      assert_match "page=1", links.fetch("first")
+      assert_match "page=3", links.fetch("next")
+    end
+
+    test "links keep organization_id, so a slug shared by two organizations still resolves" do
+      other = create(:organization)
+      other.memberships.create(user: @user)
+      create(:application, organization: other, name: @application.name)
+
+      assert_equal 2, @user.applications.where(slug: @application.slug).count
+
+      get deploys_application_destination_path(@application.slug, @destination.name, format: :json),
+        params: {per_page: 1, organization_id: @organization.id},
+        headers: auth_headers(@user.token)
+
+      assert_response :ok
+
+      2.times { |i| deploy_event(version: "v#{i}", status: "post-deploy", recorded_at: (5 - i).minutes.ago) }
+
+      get deploys_application_destination_path(@application.slug, @destination.name, format: :json),
+        params: {per_page: 1, organization_id: @organization.id},
+        headers: auth_headers(@user.token)
+
+      assert_response :ok
+      following = parse_link_header.fetch("next")
+      assert_match "organization_id=#{@organization.id}", following
+
+      get URI(following).request_uri, headers: auth_headers(@user.token)
+
+      assert_response :ok
+      assert_equal ["v0"], response.parsed_body.pluck("version")
+    end
+
+    test "omits the link header when every deploy fits on one page" do
+      deploy_event(version: "aaa111", status: "post-deploy", recorded_at: 1.minute.ago)
+
+      get_deploys
+
+      assert_response :ok
+      assert_nil response.headers["Link"]
     end
 
     test "excludes other destinations" do
       create(:destination, application: @application, name: "staging")
-      create(:deploy, application: @application, destination: "staging", version: "staging1")
-      create(:deploy, application: @application, destination: @destination.name, version: "prod1")
+      create(:deploy, application: @application, destination: "staging", version: "staging1", status: "post-deploy")
+      deploy_event(version: "prod1", status: "post-deploy")
 
-      get deploys_application_destination_path(@application, @destination.name, format: :json),
-        headers: auth_headers(@user.token)
+      get_deploys
 
       assert_response :ok
-      assert_equal ["prod1"], response.parsed_body["deploys"].pluck("version")
+      assert_equal ["prod1"], response.parsed_body.pluck("version")
     end
 
     test "404s for another organization's application" do
@@ -225,6 +308,19 @@ class DestinationsControllerTest < ActionDispatch::IntegrationTest
         headers: auth_headers(@user.token)
 
       assert_response :not_found
+    end
+
+    test "a destination with a blank name is addressed as default" do
+      destination = create(:destination, application: @application, name: nil)
+      create(:deploy, application: @application, destination: nil, version: "default1", status: "post-deploy")
+
+      assert destination.default?
+
+      get deploys_application_destination_path(@application, "default", format: :json),
+        headers: auth_headers(@user.token)
+
+      assert_response :ok
+      assert_equal ["default1"], response.parsed_body.pluck("version")
     end
   end
 
@@ -406,5 +502,24 @@ class DestinationsControllerTest < ActionDispatch::IntegrationTest
     post application_destinations_path(application, format: :json),
       params: {destination: destination, organization_id: organization_id}.compact,
       headers: auth_headers(token), as: :json
+  end
+
+  def deploy_event(**attributes)
+    create(:deploy, application: @application, destination: @destination.name, **attributes)
+  end
+
+  def parse_link_header
+    (response.headers["Link"] || "").split(",").each_with_object({}) do |part, links|
+      url, rel = part.strip.match(/\A<(.+)>; rel="(.+)"\z/)&.captures
+      links[rel] = url if rel
+    end
+  end
+
+  def get_deploys(**params)
+    get deploys_application_destination_path(@application, @destination.name, format: :json),
+      params: params,
+      headers: auth_headers(@user.token)
+
+    response.parsed_body
   end
 end
